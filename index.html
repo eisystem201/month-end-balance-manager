@@ -174,6 +174,8 @@
     .item-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .day-badge { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--content); color: var(--muted); flex-shrink: 0; }
+    .day-badge-btn { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--content); color: var(--muted); border: 1px dashed var(--border); cursor: pointer; flex-shrink: 0; }
+    .day-edit-input { width: 54px !important; padding: 3px 6px !important; font-size: 12px !important; font-weight: 700 !important; border-radius: 6px !important; text-align: center; flex-shrink: 0; }
     .item-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .item-amount-btn { border: none; background: transparent; padding: 2px 4px; font-size: 13px; font-weight: 700; cursor: pointer; border-bottom: 1px dashed currentColor; border-radius: 0; }
     .amount-edit-input { width: 104px !important; padding: 4px 8px !important; font-size: 13px !important; font-weight: 700 !important; border-radius: 7px !important; text-align: right; }
@@ -522,6 +524,7 @@
     let activeTab = 'manage';
     let newItemType = 'expense';
     let editingAmountId = null;
+    let editingDayId = null;
 
     function getState() {
       if (!store.months[activeMonth]) {
@@ -668,7 +671,9 @@
         const isPaid = isExpense && !!item.paid;
         const sign = isExpense ? '-' : '+';
         const color = isExpense ? 'var(--error)' : 'var(--success)';
-        const dayBadge = item.day ? `<span class="day-badge">${item.day}일</span>` : '';
+        const dayHtml = editingDayId === item.id
+          ? `<input type="number" min="1" max="31" inputmode="numeric" class="day-edit-input tabular" data-day-input-id="${item.id}" value="${item.day || ''}" placeholder="일" aria-label="날짜 수정" />`
+          : `<button type="button" class="day-badge-btn tabular" data-edit-day-id="${item.id}" title="눌러서 날짜 수정">${item.day ? `${item.day}일` : '+날짜'}</button>`;
         const amountHtml = editingAmountId === item.id
           ? `<input type="text" inputmode="numeric" class="amount-edit-input tabular" data-amount-input-id="${item.id}" value="${item.amount}" aria-label="금액 수정" />`
           : `<button type="button" class="item-amount-btn tabular" style="color:${color};" data-edit-amount-id="${item.id}" title="눌러서 금액 수정">${sign}${formatWon(item.amount)}</button>`;
@@ -686,13 +691,13 @@
         return `
           <div class="item-row ${item.enabled ? '' : 'disabled'} ${isPaid ? 'paid' : ''}">
             <div class="item-top">
-              <label class="item-left">
-                <input type="checkbox" data-toggle-id="${item.id}" ${item.enabled ? 'checked' : ''} />
-                <div class="item-title-wrap">
+              <div class="item-left">
+                <label style="display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;">
+                  <input type="checkbox" data-toggle-id="${item.id}" ${item.enabled ? 'checked' : ''} />
                   <span class="item-name">${escapeHtml(item.name)}</span>
-                  ${dayBadge}
-                </div>
-              </label>
+                </label>
+                ${dayHtml}
+              </div>
               <div class="item-right">
                 ${amountHtml}
                 <button type="button" class="del-btn" data-delete-id="${item.id}" aria-label="삭제">✕</button>
@@ -705,6 +710,9 @@
 
       if (editingAmountId) {
         const input = el.itemsList.querySelector(`[data-amount-input-id="${editingAmountId}"]`);
+        if (input) { input.focus(); input.select(); }
+      } else if (editingDayId) {
+        const input = el.itemsList.querySelector(`[data-day-input-id="${editingDayId}"]`);
         if (input) { input.focus(); input.select(); }
       }
     }
@@ -961,6 +969,28 @@
       renderSummary();
     }
 
+    function commitDayEdit(input) {
+      const id = input.dataset.dayInputId;
+      if (!id) return;
+      const raw = String(input.value || '').trim();
+      const item = getState().items.find(i => i.id === id);
+      editingDayId = null;
+      if (item) {
+        if (raw === '') {
+          item.day = null;
+          saveStore();
+        } else {
+          const d = parseInt(raw, 10);
+          if (!Number.isNaN(d) && d >= 1 && d <= 31) {
+            item.day = d;
+            saveStore();
+          }
+        }
+      }
+      renderItems();
+      renderSummary();
+    }
+
     el.itemsList.addEventListener('click', (e) => {
       const paidBtn = e.target.closest('[data-paid-id]');
       if (paidBtn) {
@@ -971,8 +1001,16 @@
         }
         return;
       }
+      const editDayBtn = e.target.closest('[data-edit-day-id]');
+      if (editDayBtn) {
+        editingAmountId = null;
+        editingDayId = editDayBtn.dataset.editDayId;
+        renderItems();
+        return;
+      }
       const editBtn = e.target.closest('[data-edit-amount-id]');
       if (editBtn) {
+        editingDayId = null;
         editingAmountId = editBtn.dataset.editAmountId;
         renderItems();
         return;
@@ -982,25 +1020,44 @@
       const s = getState();
       s.items = s.items.filter(i => i.id !== btn.dataset.deleteId);
       if (editingAmountId === btn.dataset.deleteId) editingAmountId = null;
+      if (editingDayId === btn.dataset.deleteId) editingDayId = null;
       saveStore(); renderItems(); renderSummary();
     });
 
     el.itemsList.addEventListener('keydown', (e) => {
-      const input = e.target.closest('[data-amount-input-id]');
-      if (!input) return;
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        commitAmountEdit(input);
-      } else if (e.key === 'Escape') {
-        editingAmountId = null;
-        renderItems();
+      const amountInput = e.target.closest('[data-amount-input-id]');
+      if (amountInput) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitAmountEdit(amountInput);
+        } else if (e.key === 'Escape') {
+          editingAmountId = null;
+          renderItems();
+        }
+        return;
+      }
+      const dayInput = e.target.closest('[data-day-input-id]');
+      if (dayInput) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitDayEdit(dayInput);
+        } else if (e.key === 'Escape') {
+          editingDayId = null;
+          renderItems();
+        }
       }
     });
 
     el.itemsList.addEventListener('focusout', (e) => {
-      const input = e.target.closest('[data-amount-input-id]');
-      if (!input || editingAmountId !== input.dataset.amountInputId) return;
-      commitAmountEdit(input);
+      const amountInput = e.target.closest('[data-amount-input-id]');
+      if (amountInput && editingAmountId === amountInput.dataset.amountInputId) {
+        commitAmountEdit(amountInput);
+        return;
+      }
+      const dayInput = e.target.closest('[data-day-input-id]');
+      if (dayInput && editingDayId === dayInput.dataset.dayInputId) {
+        commitDayEdit(dayInput);
+      }
     });
 
     el.prevMonthBtn.addEventListener('click', () => openMonth(shiftMonthKey(activeMonth, -1)));
