@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="말일 잔액 관리" />
+  <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <title>말일 잔액 관리기</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --content: #f1f5f9;
+      --border: #e2e8f0;
+      --card-border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #16a34a;
+      --success-bg: rgba(22, 163, 74, 0.14);
+      --error: #dc2626;
+      --error-bg: rgba(220, 38, 38, 0.14);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --content: #0f172a;
+        --border: #334155;
+        --card-border: #334155;
+        --fg: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --success: #22c55e;
+        --success-bg: rgba(34, 197, 94, 0.18);
+        --error: #f87171;
+        --error-bg: rgba(248, 113, 113, 0.18);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 448px; margin: 0 auto; padding: 20px 16px 48px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .subtitle { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .btn-outline {
+      font-size: 12px; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer;
+    }
+    .btn-outline:active { transform: scale(0.96); }
+
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px;
+      border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+    }
+    .tab-btn {
+      padding: 8px 0; font-size: 12px; font-weight: 700; border-radius: 8px;
+      border: none; background: transparent; color: var(--muted); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .tab-btn.active { background: var(--primary); color: var(--primary-fg); }
+    .tab-count {
+      font-size: 11px; padding: 1px 6px; border-radius: 999px;
+      background: var(--content); color: var(--muted);
+    }
+
+    .month-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+    }
+    .month-nav-btn {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 8px; cursor: pointer;
+    }
+    .month-nav-btn:active { background: var(--content); }
+    .month-center { display: flex; align-items: center; gap: 8px; }
+    .month-label { font-size: 14px; font-weight: 700; }
+    .today-pill {
+      border: none; background: var(--content); color: var(--primary);
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .badge-row { display: flex; align-items: center; gap: 8px; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .dday { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .status-label { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+    .hero-amount { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; margin-top: 2px; }
+
+    .progress-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .progress-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .progress-head strong { color: var(--fg); }
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: var(--content); border: 1px solid var(--card-border); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; width: 0%; transition: width 0.25s ease; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 10px; border-top: 1px solid var(--card-border); }
+    .mini-box { background: var(--content); border-radius: 12px; padding: 12px; }
+    .mini-label { font-size: 12px; color: var(--muted); }
+    .mini-value { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .hint-box { font-size: 12px; background: var(--content); color: var(--muted); padding: 10px 12px; border-radius: 10px; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-divider { padding-top: 12px; border-top: 1px solid var(--card-border); }
+    .field-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    label.field-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .check-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }
+    .check-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; }
+
+    .input-wrap { position: relative; width: 100%; }
+    input[type="text"], input[type="number"], input[type="month"] {
+      width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      border-radius: 12px; padding: 12px 36px 12px 14px; font-size: 16px; font-weight: 700;
+      outline: none; -webkit-appearance: none; appearance: none;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, input[type="month"]:focus {
+      border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+    }
+    .unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+
+    .quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .quick-btn { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: none; background: var(--content); color: var(--muted); cursor: pointer; }
+    .quick-btn:active { transform: scale(0.95); }
+    .small-hint { margin: 0; font-size: 12px; color: var(--muted); }
+
+    .add-form { background: var(--content); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+    .type-btn { padding: 7px 0; font-size: 12px; font-weight: 700; border-radius: 7px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+    .type-btn.active-expense { background: var(--error); color: #fff; }
+    .type-btn.active-income { background: var(--success); color: #fff; }
+    .form-row-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+    .form-row-submit { display: flex; gap: 8px; }
+    .compact-input { padding: 9px 12px !important; font-size: 13px !important; font-weight: 600 !important; border-radius: 9px !important; }
+    .compact-input.with-unit { padding-right: 30px !important; }
+    .btn-primary { padding: 0 16px; border-radius: 9px; border: none; background: var(--primary); color: var(--primary-fg); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .btn-primary:active { transform: scale(0.96); }
+
+    .items-list { display: flex; flex-direction: column; gap: 8px; }
+    .empty-state { text-align: center; padding: 16px; font-size: 12px; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
+    .item-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg); }
+    .item-row.disabled { opacity: 0.45; }
+    .item-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
+    .item-left input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; flex-shrink: 0; }
+    .item-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .day-badge { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--content); color: var(--muted); flex-shrink: 0; }
+    .item-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .item-amount { font-size: 13px; font-weight: 700; }
+    .del-btn { border: none; background: transparent; color: var(--muted); font-size: 13px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+
+    .history-card {
+      border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg);
+      padding: 13px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .history-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .history-title-btn {
+      border: none; background: transparent; padding: 0; color: var(--fg);
+      display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left;
+    }
+    .history-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 12px; }
+    .history-bar-row { display: flex; align-items: center; gap: 8px; }
+    .history-bar-track { flex: 1; height: 6px; border-radius: 999px; background: var(--content); overflow: hidden; }
+    .history-bar-fill { height: 100%; border-radius: 999px; }
+
+    footer { text-align: center; font-size: 12px; color: var(--muted); padding-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>말일 잔액 관리</h1>
+        <p id="dateSubtitle" class="subtitle"></p>
+      </div>
+      <button id="resetBtn" type="button" class="btn-outline">이 달 초기화</button>
+    </header>
+
+    <div class="tabs">
+      <button type="button" id="tabManageBtn" class="tab-btn active">잔액 관리</button>
+      <button type="button" id="tabHistoryBtn" class="tab-btn">
+        <span>월별 히스토리</span>
+        <span id="historyCountBadge" class="tab-count tabular">0</span>
+      </button>
+    </div>
+
+    <!-- MANAGE VIEW -->
+    <div id="manageView" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="month-bar">
+        <button type="button" id="prevMonthBtn" class="month-nav-btn" aria-label="이전 달">◀</button>
+        <div class="month-center">
+          <span id="activeMonthLabel" class="month-label tabular"></span>
+          <button type="button" id="goTodayBtn" class="today-pill hidden">이번 달</button>
+        </div>
+        <button type="button" id="nextMonthBtn" class="month-nav-btn" aria-label="다음 달">▶</button>
+      </div>
+
+      <section class="card">
+        <div>
+          <div class="badge-row">
+            <span id="statusBadge" class="badge">계산 중</span>
+            <span id="dDayBadge" class="dday"></span>
+          </div>
+          <p id="statusLabel" class="status-label">말일 기준 부족한 금액</p>
+          <div id="diffAmount" class="hero-amount tabular">0원</div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-head">
+            <span>목표 달성률</span>
+            <strong id="progressText" class="tabular">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="progressBar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="mini-box">
+            <div class="mini-label">말일 예상 잔액</div>
+            <div id="projectedAmount" class="mini-value tabular">0원</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">말일 유지 목표</div>
+            <div id="targetDisplay" class="mini-value tabular">0원</div>
+          </div>
+        </div>
+
+        <div class="mini-box" style="border:1px solid var(--card-border);display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span id="prePaydayTitle" style="font-size:12px;font-weight:700;">10일 전 남는 잔액</span>
+            <span id="prePaydayBadge" class="badge" style="font-size:11px;">유지 가능</span>
+          </div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+            <span id="prePaydayDetail" class="tabular" style="font-size:12px;color:var(--muted);">10일 이하 지출 0원</span>
+            <strong id="prePaydayBalance" class="tabular" style="font-size:16px;font-weight:800;">0원</strong>
+          </div>
+        </div>
+
+        <div id="dailyHint" class="hint-box hidden"></div>
+      </section>
+
+      <section class="card">
+        <h2>기본 금액 설정</h2>
+
+        <div class="field">
+          <label for="targetInput" class="field-label">말일 필수 유지 금액</label>
+          <div class="input-wrap">
+            <input id="targetInput" type="text" inputmode="numeric" class="tabular" placeholder="예: 3,000,000" />
+            <span class="unit">원</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick="target" data-delta="100000" class="quick-btn">+10만</button>
+            <button type="button" data-quick="target" data-delta="500000" class="quick-btn">+50만</button>
+            <button type="button" data-quick="target" data-delta="1000000" class="quick-btn">+100만</button>
+          </div>
+        </div>
+
+        <div class="field field-divider">
+          <label for="currentInput" class="field-label">현재 계좌 잔액</label>
+          <div class="input-wrap">
+            <input id="currentInput" type="text" inputmode="numeric" class="tabular" placeholder="예: 850,000" />
+            <span class="unit">원</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick="current" data-delta="100000" class="quick-btn">+10만</button>
+            <button type="button" data-quick="current" data-delta="500000" class="quick-btn">+50만</button>
+            <button type="button" data-quick="current" data-delta="1000000" class="quick-btn">+100만</button>
+          </div>
+        </div>
+
+        <div class="field field-divider">
+          <div class="field-header">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <input id="salaryDayInput" type="number" min="1" max="31" value="10" aria-label="급여일" class="tabular" style="width:46px;padding:3px 6px;font-size:12px;text-align:center;border-radius:8px;" />
+              <label for="salaryInput" class="field-label">일 예정 급여</label>
+            </div>
+            <label class="check-label">
+              <input id="includeSalary" type="checkbox" checked />
+              <span>예상 잔액에 포함</span>
+            </label>
+          </div>
+          <div class="input-wrap">
+            <input id="salaryInput" type="text" inputmode="numeric" class="tabular" placeholder="예: 3,200,000" />
+            <span class="unit">원</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick="salary" data-delta="100000" class="quick-btn">+10만</button>
+            <button type="button" data-quick="salary" data-delta="500000" class="quick-btn">+50만</button>
+            <button type="button" data-quick="salary" data-delta="1000000" class="quick-btn">+100만</button>
+            <button type="button" data-clear="salary" class="quick-btn" style="color:var(--error);">지우기</button>
+          </div>
+          <p class="small-hint">급여가 이미 현재 잔액에 들어왔다면 체크를 해제하세요.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="field-header">
+          <div>
+            <h2>추가 예정 수입 / 지출</h2>
+            <p class="subtitle">카드값, 월세, 적금, 보너스 등</p>
+          </div>
+          <span id="extraNetSummary" class="tabular" style="font-size:12px;font-weight:700;">0원</span>
+        </div>
+
+        <form id="addItemForm" class="add-form">
+          <div class="type-toggle">
+            <button type="button" id="typeExpenseBtn" class="type-btn">- 예정 지출</button>
+            <button type="button" id="typeIncomeBtn" class="type-btn">+ 예정 수입</button>
+          </div>
+
+          <div class="form-row-3">
+            <input id="itemName" type="text" class="compact-input" placeholder="항목명 (예: 카드값)" required />
+            <input id="itemDay" type="number" min="1" max="31" class="compact-input tabular" placeholder="날짜(일)" />
+          </div>
+
+          <div class="form-row-submit">
+            <div class="input-wrap" style="flex:1;">
+              <input id="itemAmount" type="text" inputmode="numeric" class="compact-input with-unit tabular" placeholder="금액" required />
+              <span class="unit">원</span>
+            </div>
+            <button type="submit" class="btn-primary">추가</button>
+          </div>
+        </form>
+
+        <div id="itemsList" class="items-list"></div>
+      </section>
+    </div>
+
+    <!-- HISTORY VIEW -->
+    <div id="historyView" class="hidden">
+      <section class="card">
+        <div>
+          <h2>월별 기록 히스토리</h2>
+          <p class="subtitle">각 월을 누르면 상세 내용을 보거나 수정할 수 있습니다.</p>
+        </div>
+
+        <div class="form-row-submit">
+          <input id="jumpMonthInput" type="month" class="compact-input tabular" style="flex:1;" />
+          <button type="button" id="jumpMonthBtn" class="btn-primary">해당 월 열기</button>
+        </div>
+
+        <div id="historyList" class="items-list"></div>
+      </section>
+    </div>
+
+    <footer>월별 기록은 이 기기에 자동으로 저장됩니다.</footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY_V2 = 'month_end_balance_standalone_v2';
+    const LEGACY_KEY_V1 = 'month_end_balance_standalone_v1';
+
+    function getTodayMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function shiftMonthKey(monthKey, delta) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthLabel(monthKey) {
+      const [y, m] = monthKey.split('-').map(Number);
+      return `${y}년 ${m}월`;
+    }
+
+    function createDefaultMonthData() {
+      return {
+        target: 3000000,
+        current: 800000,
+        salary: 2800000,
+        salaryDay: 10,
+        includeSalary: true,
+        items: [
+          { id: 'ex-1', type: 'expense', name: '카드대금', day: 25, amount: 1200000, enabled: true },
+          { id: 'ex-2', type: 'expense', name: '고정 공과금/통신비', day: 20, amount: 250000, enabled: true }
+        ],
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function cloneForNewMonth(src) {
+      return {
+        target: Number(src.target) || 0,
+        current: 0,
+        salary: Number(src.salary) || 0,
+        salaryDay: Number(src.salaryDay) || 10,
+        includeSalary: true,
+        items: (Array.isArray(src.items) ? src.items : []).map(it => ({
+          ...it,
+          id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
+          enabled: true
+        })),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function loadStore() {
+      const todayKey = getTodayMonthKey();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_V2);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.months === 'object') {
+            if (!parsed.months[todayKey]) {
+              const latestKey = Object.keys(parsed.months).sort().reverse()[0];
+              parsed.months[todayKey] = latestKey ? cloneForNewMonth(parsed.months[latestKey]) : createDefaultMonthData();
+            }
+            return parsed;
+          }
+        }
+        const legacyRaw = localStorage.getItem(LEGACY_KEY_V1);
+        if (legacyRaw) {
+          const old = JSON.parse(legacyRaw);
+          return {
+            months: {
+              [todayKey]: {
+                target: Number(old.target) || 0,
+                current: Number(old.current) || 0,
+                salary: Number(old.salary) || 0,
+                salaryDay: Number(old.salaryDay) || 10,
+                includeSalary: old.includeSalary !== false,
+                items: Array.isArray(old.items) ? old.items : [],
+                updatedAt: new Date().toISOString()
+              }
+            }
+          };
+        }
+      } catch (e) {}
+      return { months: { [todayKey]: createDefaultMonthData() } };
+    }
+
+    let store = loadStore();
+    let activeMonth = getTodayMonthKey();
+    let activeTab = 'manage';
+    let newItemType = 'expense';
+
+    function getState() {
+      if (!store.months[activeMonth]) {
+        const keys = Object.keys(store.months).sort().reverse();
+        store.months[activeMonth] = keys.length > 0 ? cloneForNewMonth(store.months[keys[0]]) : createDefaultMonthData();
+        saveStore();
+      }
+      return store.months[activeMonth];
+    }
+
+    function saveStore() {
+      if (store.months[activeMonth]) store.months[activeMonth].updatedAt = new Date().toISOString();
+      try { localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(store)); } catch (e) {}
+      el.historyCountBadge.textContent = Object.keys(store.months).length;
+    }
+
+    function parseWon(str) {
+      const n = parseInt(String(str || '').replace(/[^0-9]/g, ''), 10);
+      return Number.isNaN(n) ? 0 : Math.max(0, n);
+    }
+
+    function formatWon(num) { return Math.round(num).toLocaleString('ko-KR') + '원'; }
+    function formatInputNumber(num) { return num > 0 ? Math.round(num).toLocaleString('ko-KR') : ''; }
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function calcMonthMetrics(data) {
+      const salaryContribution = data.includeSalary ? (Number(data.salary) || 0) : 0;
+      const extraNet = (data.items || []).reduce((acc, item) => !item.enabled ? acc : acc + (item.type === 'income' ? item.amount : -item.amount), 0);
+      const projected = (Number(data.current) || 0) + salaryContribution + extraNet;
+      const target = Number(data.target) || 0;
+      const diff = projected - target;
+      const pct = target <= 0 ? (projected >= 0 ? 100 : 0) : Math.max(0, Math.min(100, Math.round((projected / target) * 100)));
+      return { projected, target, diff, pct, extraNet };
+    }
+
+    const el = {
+      dateSubtitle: document.getElementById('dateSubtitle'),
+      tabManageBtn: document.getElementById('tabManageBtn'),
+      tabHistoryBtn: document.getElementById('tabHistoryBtn'),
+      historyCountBadge: document.getElementById('historyCountBadge'),
+      manageView: document.getElementById('manageView'),
+      historyView: document.getElementById('historyView'),
+      prevMonthBtn: document.getElementById('prevMonthBtn'),
+      nextMonthBtn: document.getElementById('nextMonthBtn'),
+      activeMonthLabel: document.getElementById('activeMonthLabel'),
+      goTodayBtn: document.getElementById('goTodayBtn'),
+      dDayBadge: document.getElementById('dDayBadge'),
+      statusBadge: document.getElementById('statusBadge'),
+      statusLabel: document.getElementById('statusLabel'),
+      diffAmount: document.getElementById('diffAmount'),
+      progressText: document.getElementById('progressText'),
+      progressBar: document.getElementById('progressBar'),
+      projectedAmount: document.getElementById('projectedAmount'),
+      targetDisplay: document.getElementById('targetDisplay'),
+      dailyHint: document.getElementById('dailyHint'),
+      targetInput: document.getElementById('targetInput'),
+      currentInput: document.getElementById('currentInput'),
+      salaryInput: document.getElementById('salaryInput'),
+      salaryDayInput: document.getElementById('salaryDayInput'),
+      includeSalary: document.getElementById('includeSalary'),
+      extraNetSummary: document.getElementById('extraNetSummary'),
+      addItemForm: document.getElementById('addItemForm'),
+      typeExpenseBtn: document.getElementById('typeExpenseBtn'),
+      typeIncomeBtn: document.getElementById('typeIncomeBtn'),
+      itemName: document.getElementById('itemName'),
+      itemDay: document.getElementById('itemDay'),
+      itemAmount: document.getElementById('itemAmount'),
+      itemsList: document.getElementById('itemsList'),
+      resetBtn: document.getElementById('resetBtn'),
+      jumpMonthInput: document.getElementById('jumpMonthInput'),
+      jumpMonthBtn: document.getElementById('jumpMonthBtn'),
+      historyList: document.getElementById('historyList')
+    };
+
+    function updateTabs() {
+      el.manageView.classList.toggle('hidden', activeTab !== 'manage');
+      el.historyView.classList.toggle('hidden', activeTab !== 'history');
+      el.tabManageBtn.classList.toggle('active', activeTab === 'manage');
+      el.tabHistoryBtn.classList.toggle('active', activeTab === 'history');
+      if (activeTab === 'history') renderHistory();
+    }
+
+    function updateDateInfo() {
+      const now = new Date();
+      const todayKey = getTodayMonthKey();
+      const [y, m] = activeMonth.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      el.activeMonthLabel.textContent = formatMonthLabel(activeMonth);
+      el.goTodayBtn.classList.toggle('hidden', activeMonth === todayKey);
+
+      if (activeMonth === todayKey) {
+        const d = now.getDate();
+        const daysLeft = Math.max(0, lastDay - d);
+        el.dateSubtitle.textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${d}일 기준 (말일: ${m}월 ${lastDay}일)`;
+        el.dDayBadge.textContent = daysLeft === 0 ? '오늘이 말일' : `말일까지 D-${daysLeft}`;
+        return { isCurrentMonth: true, daysLeft };
+      } else {
+        el.dateSubtitle.textContent = `${y}년 ${m}월 기록 (말일: ${m}월 ${lastDay}일)`;
+        el.dDayBadge.textContent = activeMonth < todayKey ? '지난 달 기록' : '예정 월 기록';
+        return { isCurrentMonth: false, daysLeft: 0 };
+      }
+    }
+
+    function updateTypeButtons() {
+      el.typeExpenseBtn.className = 'type-btn' + (newItemType === 'expense' ? ' active-expense' : '');
+      el.typeIncomeBtn.className = 'type-btn' + (newItemType === 'income' ? ' active-income' : '');
+    }
+
+    function renderItems() {
+      const state = getState();
+      if (state.items.length === 0) {
+        el.itemsList.innerHTML = '<div class="empty-state">등록된 추가 수입/지출이 없습니다.</div>';
+        return;
+      }
+      const sorted = [...state.items].sort((a, b) => (a.day || 99) - (b.day || 99));
+      el.itemsList.innerHTML = sorted.map(item => {
+        const isExpense = item.type === 'expense';
+        const sign = isExpense ? '-' : '+';
+        const color = isExpense ? 'var(--error)' : 'var(--success)';
+        const dayBadge = item.day ? `<span class="day-badge">${item.day}일</span>` : '';
+        return `
+          <div class="item-row ${item.enabled ? '' : 'disabled'}">
+            <label class="item-left">
+              <input type="checkbox" data-toggle-id="${item.id}" ${item.enabled ? 'checked' : ''} />
+              <div class="item-title-wrap">
+                <span class="item-name">${escapeHtml(item.name)}</span>
+                ${dayBadge}
+              </div>
+            </label>
+            <div class="item-right">
+              <span class="item-amount tabular" style="color:${color};">${sign}${formatWon(item.amount)}</span>
+              <button type="button" class="del-btn" data-delete-id="${item.id}" aria-label="삭제">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSummary() {
+      const state = getState();
+      const { isCurrentMonth, daysLeft } = updateDateInfo();
+      const { projected, target, diff, pct, extraNet } = calcMonthMetrics(state);
+
+      el.projectedAmount.textContent = formatWon(projected);
+      el.targetDisplay.textContent = formatWon(target);
+
+      const sDay = Number(state.salaryDay) || 10;
+      let preExpenses = 0;
+      let preIncome = 0;
+      (state.items || []).forEach(item => {
+        if (!item.enabled || !item.day || item.day > sDay) return;
+        if (item.type === 'expense') preExpenses += item.amount;
+        else preIncome += item.amount;
+      });
+      const preBalance = (Number(state.current) || 0) - preExpenses + preIncome;
+
+      const preTitle = document.getElementById('prePaydayTitle');
+      const preBadge = document.getElementById('prePaydayBadge');
+      const preDetail = document.getElementById('prePaydayDetail');
+      const preBal = document.getElementById('prePaydayBalance');
+
+      preTitle.textContent = `${sDay}일 전 남는 잔액`;
+      preDetail.textContent = preIncome > 0
+        ? `${sDay}일 이하 지출 -${formatWon(preExpenses)} · 수입 +${formatWon(preIncome)}`
+        : `${sDay}일 이하 지출 ${preExpenses > 0 ? '-' + formatWon(preExpenses) : '0원'}`;
+      preBal.textContent = formatWon(preBalance);
+
+      if (preBalance < 0) {
+        preBadge.textContent = '잔액 부족';
+        preBadge.style.background = 'var(--error-bg)';
+        preBadge.style.color = 'var(--error)';
+        preBal.style.color = 'var(--error)';
+      } else {
+        preBadge.textContent = '유지 가능';
+        preBadge.style.background = 'var(--success-bg)';
+        preBadge.style.color = 'var(--success)';
+        preBal.style.color = 'var(--success)';
+      }
+      el.extraNetSummary.textContent = (extraNet > 0 ? '+' : '') + formatWon(extraNet);
+      el.extraNetSummary.style.color = extraNet < 0 ? 'var(--error)' : extraNet > 0 ? 'var(--success)' : 'var(--muted)';
+      el.salaryInput.style.opacity = state.includeSalary ? '1' : '0.45';
+      el.progressText.textContent = `${pct}%`;
+      el.progressBar.style.width = `${pct}%`;
+
+      if (diff < 0) {
+        const shortfall = Math.abs(diff);
+        el.statusBadge.textContent = '부족';
+        el.statusBadge.style.background = 'var(--error-bg)';
+        el.statusBadge.style.color = 'var(--error)';
+        el.statusLabel.textContent = '말일 기준 부족한 금액';
+        el.diffAmount.textContent = formatWon(shortfall);
+        el.diffAmount.style.color = 'var(--error)';
+        el.progressBar.style.background = 'var(--error)';
+        if (isCurrentMonth && daysLeft > 0) {
+          el.dailyHint.textContent = `말일까지 남은 ${daysLeft}일 동안 하루 평균 약 ${formatWon(Math.ceil(shortfall / daysLeft))}을 더 확보하거나 절약해야 합니다.`;
+          el.dailyHint.classList.remove('hidden');
+        } else if (isCurrentMonth) {
+          el.dailyHint.textContent = `오늘 말일 목표까지 ${formatWon(shortfall)}이 부족합니다.`;
+          el.dailyHint.classList.remove('hidden');
+        } else {
+          el.dailyHint.classList.add('hidden');
+        }
+      } else {
+        el.statusBadge.textContent = '목표 달성';
+        el.statusBadge.style.background = 'var(--success-bg)';
+        el.statusBadge.style.color = 'var(--success)';
+        el.statusLabel.textContent = diff === 0 ? '말일 목표 금액과 딱 맞습니다' : '말일 기준 여유 금액';
+        el.diffAmount.textContent = diff === 0 ? '0원' : `+${formatWon(diff)}`;
+        el.diffAmount.style.color = 'var(--success)';
+        el.progressBar.style.background = 'var(--success)';
+        if (isCurrentMonth && daysLeft > 0 && diff > 0) {
+          el.dailyHint.textContent = `목표를 유지하면서 말일까지 하루 평균 약 ${formatWon(Math.floor(diff / daysLeft))}의 여유가 있습니다.`;
+          el.dailyHint.classList.remove('hidden');
+        } else {
+          el.dailyHint.classList.add('hidden');
+        }
+      }
+    }
+
+    function renderHistory() {
+      const keys = Object.keys(store.months).sort().reverse();
+      if (keys.length === 0) {
+        el.historyList.innerHTML = '<div class="empty-state">저장된 월별 기록이 없습니다.</div>';
+        return;
+      }
+      const todayKey = getTodayMonthKey();
+      el.historyList.innerHTML = keys.map(key => {
+        const data = store.months[key];
+        const { projected, target, diff, pct } = calcMonthMetrics(data);
+        const isShort = diff < 0;
+        const color = isShort ? 'var(--error)' : 'var(--success)';
+        const bg = isShort ? 'var(--error-bg)' : 'var(--success-bg)';
+        const diffText = isShort ? `-${formatWon(Math.abs(diff))}` : (diff === 0 ? '0원' : `+${formatWon(diff)}`);
+        const updatedText = data.updatedAt ? new Date(data.updatedAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' }) : '';
+        return `
+          <div class="history-card">
+            <div class="history-top">
+              <button type="button" class="history-title-btn" data-open-month="${key}">
+                <strong class="tabular" style="font-size:14px;">${formatMonthLabel(key)}</strong>
+                ${key === todayKey ? '<span class="day-badge" style="color:var(--primary);font-weight:700;">이번 달</span>' : ''}
+                <span class="badge" style="background:${bg};color:${color};font-size:11px;">${isShort ? '부족' : '달성'}</span>
+              </button>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" class="quick-btn" style="color:var(--fg);" data-open-month="${key}">보기</button>
+                <button type="button" class="del-btn" data-remove-month="${key}" aria-label="기록 삭제">✕</button>
+              </div>
+            </div>
+            <div class="history-grid">
+              <div><div style="color:var(--muted);">예상 잔액</div><strong class="tabular">${formatWon(projected)}</strong></div>
+              <div><div style="color:var(--muted);">유지 목표</div><strong class="tabular">${formatWon(target)}</strong></div>
+              <div><div style="color:var(--muted);">${isShort ? '부족 금액' : '여유 금액'}</div><strong class="tabular" style="color:${color};">${diffText}</strong></div>
+            </div>
+            <div class="history-bar-row">
+              <div class="history-bar-track"><div class="history-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+              <span class="tabular" style="font-size:11px;color:var(--muted);">${pct}%${updatedText ? ` · ${updatedText}` : ''}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncInputs() {
+      const state = getState();
+      el.targetInput.value = formatInputNumber(state.target);
+      el.currentInput.value = formatInputNumber(state.current);
+      el.salaryInput.value = formatInputNumber(state.salary);
+      el.salaryDayInput.value = state.salaryDay || 10;
+      el.includeSalary.checked = state.includeSalary;
+    }
+
+    function openMonth(monthKey) {
+      activeMonth = monthKey;
+      activeTab = 'manage';
+      syncInputs();
+      renderItems();
+      renderSummary();
+      updateTabs();
+    }
+
+    function bindCurrency(input, key) {
+      input.addEventListener('focus', () => {
+        const s = getState();
+        input.value = s[key] > 0 ? String(s[key]) : '';
+      });
+      input.addEventListener('input', () => {
+        getState()[key] = parseWon(input.value);
+        saveStore();
+        renderSummary();
+      });
+      input.addEventListener('blur', () => {
+        input.value = formatInputNumber(getState()[key]);
+      });
+    }
+
+    bindCurrency(el.targetInput, 'target');
+    bindCurrency(el.currentInput, 'current');
+    bindCurrency(el.salaryInput, 'salary');
+
+    el.salaryDayInput.addEventListener('input', () => {
+      const d = parseInt(el.salaryDayInput.value, 10);
+      if (!Number.isNaN(d) && d >= 1 && d <= 31) { getState().salaryDay = d; saveStore(); renderSummary(); }
+    });
+
+    el.itemAmount.addEventListener('focus', () => {
+      const v = parseWon(el.itemAmount.value);
+      el.itemAmount.value = v > 0 ? String(v) : '';
+    });
+    el.itemAmount.addEventListener('blur', () => {
+      el.itemAmount.value = formatInputNumber(parseWon(el.itemAmount.value));
+    });
+
+    el.includeSalary.addEventListener('change', () => {
+      getState().includeSalary = el.includeSalary.checked;
+      saveStore();
+      renderSummary();
+    });
+
+    document.querySelectorAll('[data-quick]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = getState();
+        const key = btn.dataset.quick;
+        s[key] = Math.max(0, (s[key] || 0) + Number(btn.dataset.delta));
+        syncInputs();
+        saveStore();
+        renderSummary();
+      });
+    });
+
+    document.querySelectorAll('[data-clear]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        getState()[btn.dataset.clear] = 0;
+        syncInputs();
+        saveStore();
+        renderSummary();
+      });
+    });
+
+    el.typeExpenseBtn.addEventListener('click', () => { newItemType = 'expense'; updateTypeButtons(); });
+    el.typeIncomeBtn.addEventListener('click', () => { newItemType = 'income'; updateTypeButtons(); });
+
+    el.addItemForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = el.itemName.value.trim();
+      const amount = parseWon(el.itemAmount.value);
+      const dayVal = parseInt(el.itemDay.value, 10);
+      const day = (!Number.isNaN(dayVal) && dayVal >= 1 && dayVal <= 31) ? dayVal : null;
+      if (!name || amount <= 0) return;
+      getState().items.push({ id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5), type: newItemType, name, day, amount, enabled: true });
+      el.itemName.value = ''; el.itemDay.value = ''; el.itemAmount.value = '';
+      saveStore(); renderItems(); renderSummary();
+    });
+
+    el.itemsList.addEventListener('change', (e) => {
+      const id = e.target.dataset.toggleId;
+      if (!id) return;
+      const item = getState().items.find(i => i.id === id);
+      if (item) { item.enabled = e.target.checked; saveStore(); renderItems(); renderSummary(); }
+    });
+
+    el.itemsList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-delete-id]');
+      if (!btn) return;
+      const s = getState();
+      s.items = s.items.filter(i => i.id !== btn.dataset.deleteId);
+      saveStore(); renderItems(); renderSummary();
+    });
+
+    el.prevMonthBtn.addEventListener('click', () => openMonth(shiftMonthKey(activeMonth, -1)));
+    el.nextMonthBtn.addEventListener('click', () => openMonth(shiftMonthKey(activeMonth, 1)));
+    el.goTodayBtn.addEventListener('click', () => openMonth(getTodayMonthKey()));
+    el.tabManageBtn.addEventListener('click', () => { activeTab = 'manage'; updateTabs(); });
+    el.tabHistoryBtn.addEventListener('click', () => { activeTab = 'history'; updateTabs(); });
+
+    el.jumpMonthInput.value = activeMonth;
+    el.jumpMonthBtn.addEventListener('click', () => { if (el.jumpMonthInput.value) openMonth(el.jumpMonthInput.value); });
+
+    el.historyList.addEventListener('click', (e) => {
+      const openBtn = e.target.closest('[data-open-month]');
+      if (openBtn) { openMonth(openBtn.dataset.openMonth); return; }
+      const delBtn = e.target.closest('[data-remove-month]');
+      if (delBtn) {
+        const key = delBtn.dataset.removeMonth;
+        if (!confirm(`${formatMonthLabel(key)} 기록을 삭제할까요?`)) return;
+        delete store.months[key];
+        if (activeMonth === key) activeMonth = getTodayMonthKey();
+        saveStore(); renderHistory(); syncInputs(); renderItems(); renderSummary();
+      }
+    });
+
+    el.resetBtn.addEventListener('click', () => {
+      if (!confirm(`${formatMonthLabel(activeMonth)}의 입력값과 항목을 초기화할까요?`)) return;
+      store.months[activeMonth] = { target: 0, current: 0, salary: 0, salaryDay: 10, includeSalary: true, items: [], updatedAt: new Date().toISOString() };
+      syncInputs(); saveStore(); renderItems(); renderSummary();
+    });
+
+    el.historyCountBadge.textContent = Object.keys(store.months).length;
+    syncInputs();
+    updateTypeButtons();
+    renderItems();
+    renderSummary();
+    updateTabs();
+  </script>
+</body>
+</html>
