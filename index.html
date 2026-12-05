@@ -174,6 +174,11 @@
     .item-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .item-amount { font-size: 13px; font-weight: 700; }
     .del-btn { border: none; background: transparent; color: var(--muted); font-size: 13px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+    .fixed-check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
+    .fixed-check-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); margin: 0; }
+    .fixed-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--content); color: var(--muted); cursor: pointer; user-select: none; flex-shrink: 0; }
+    .fixed-toggle input[type="checkbox"] { width: 12px; height: 12px; accent-color: var(--primary); margin: 0; }
+    .fixed-toggle.active { border-color: var(--primary); background: rgba(37, 99, 235, 0.12); color: var(--primary); }
 
     .history-card {
       border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg);
@@ -347,6 +352,11 @@
             </div>
             <button type="submit" class="btn-primary">추가</button>
           </div>
+
+          <label id="itemFixedWrap" class="fixed-check-row">
+            <input id="itemFixed" type="checkbox" />
+            <span>고정지출 (다음 달에도 자동 반영)</span>
+          </label>
         </form>
 
         <div id="itemsList" class="items-list"></div>
@@ -401,8 +411,8 @@
         salaryDay: 10,
         includeSalary: true,
         items: [
-          { id: 'ex-1', type: 'expense', name: '카드대금', day: 25, amount: 1200000, enabled: true },
-          { id: 'ex-2', type: 'expense', name: '고정 공과금/통신비', day: 20, amount: 250000, enabled: true }
+          { id: 'ex-1', type: 'expense', name: '카드대금', day: 25, amount: 1200000, enabled: true, fixed: false },
+          { id: 'ex-2', type: 'expense', name: '고정 공과금/통신비', day: 20, amount: 250000, enabled: true, fixed: true, fixedKey: 'ex-2' }
         ],
         updatedAt: new Date().toISOString()
       };
@@ -415,13 +425,46 @@
         salary: Number(src.salary) || 0,
         salaryDay: Number(src.salaryDay) || 10,
         includeSalary: true,
-        items: (Array.isArray(src.items) ? src.items : []).map(it => ({
-          ...it,
-          id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
-          enabled: true
-        })),
+        items: (Array.isArray(src.items) ? src.items : [])
+          .filter(it => it.type === 'expense' && it.fixed)
+          .map(it => ({
+            ...it,
+            id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
+            enabled: true,
+            fixed: true,
+            fixedKey: it.fixedKey || it.id
+          })),
         updatedAt: new Date().toISOString()
       };
+    }
+
+    function syncFixedExpenseToNextMonth(item) {
+      if (!item || item.type !== 'expense') return;
+      const nextKey = shiftMonthKey(activeMonth, 1);
+      const nextMonth = store.months[nextKey];
+      if (!nextMonth) return;
+      if (!Array.isArray(nextMonth.items)) nextMonth.items = [];
+      const fKey = item.fixedKey || item.id;
+      if (item.fixed) {
+        item.fixedKey = fKey;
+        const exists = nextMonth.items.some(it => (it.fixedKey || it.id) === fKey);
+        if (!exists) {
+          nextMonth.items.push({
+            ...item,
+            id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
+            enabled: true,
+            fixed: true,
+            fixedKey: fKey
+          });
+          nextMonth.updatedAt = new Date().toISOString();
+        }
+      } else {
+        const beforeLen = nextMonth.items.length;
+        nextMonth.items = nextMonth.items.filter(it => (it.fixedKey || it.id) !== fKey);
+        if (nextMonth.items.length !== beforeLen) {
+          nextMonth.updatedAt = new Date().toISOString();
+        }
+      }
     }
 
     function loadStore() {
@@ -466,8 +509,11 @@
 
     function getState() {
       if (!store.months[activeMonth]) {
-        const keys = Object.keys(store.months).sort().reverse();
-        store.months[activeMonth] = keys.length > 0 ? cloneForNewMonth(store.months[keys[0]]) : createDefaultMonthData();
+        const prevKey = shiftMonthKey(activeMonth, -1);
+        const allKeys = Object.keys(store.months).sort().reverse();
+        const earlierKey = store.months[prevKey] ? prevKey : allKeys.find(k => k < activeMonth);
+        const sourceKey = earlierKey || allKeys[0];
+        store.months[activeMonth] = sourceKey ? cloneForNewMonth(store.months[sourceKey]) : createDefaultMonthData();
         saveStore();
       }
       return store.months[activeMonth];
@@ -532,6 +578,8 @@
       itemName: document.getElementById('itemName'),
       itemDay: document.getElementById('itemDay'),
       itemAmount: document.getElementById('itemAmount'),
+      itemFixed: document.getElementById('itemFixed'),
+      itemFixedWrap: document.getElementById('itemFixedWrap'),
       itemsList: document.getElementById('itemsList'),
       resetBtn: document.getElementById('resetBtn'),
       jumpMonthInput: document.getElementById('jumpMonthInput'),
@@ -571,6 +619,8 @@
     function updateTypeButtons() {
       el.typeExpenseBtn.className = 'type-btn' + (newItemType === 'expense' ? ' active-expense' : '');
       el.typeIncomeBtn.className = 'type-btn' + (newItemType === 'income' ? ' active-income' : '');
+      el.itemFixedWrap.classList.toggle('hidden', newItemType !== 'expense');
+      if (newItemType !== 'expense') el.itemFixed.checked = false;
     }
 
     function renderItems() {
@@ -585,6 +635,12 @@
         const sign = isExpense ? '-' : '+';
         const color = isExpense ? 'var(--error)' : 'var(--success)';
         const dayBadge = item.day ? `<span class="day-badge">${item.day}일</span>` : '';
+        const fixedControl = isExpense ? `
+          <label class="fixed-toggle ${item.fixed ? 'active' : ''}" title="고정지출 (다음 달 자동 반영)">
+            <input type="checkbox" data-fixed-id="${item.id}" ${item.fixed ? 'checked' : ''} />
+            <span>고정</span>
+          </label>
+        ` : '';
         return `
           <div class="item-row ${item.enabled ? '' : 'disabled'}">
             <label class="item-left">
@@ -595,6 +651,7 @@
               </div>
             </label>
             <div class="item-right">
+              ${fixedControl}
               <span class="item-amount tabular" style="color:${color};">${sign}${formatWon(item.amount)}</span>
               <button type="button" class="del-btn" data-delete-id="${item.id}" aria-label="삭제">✕</button>
             </div>
@@ -813,16 +870,32 @@
       const dayVal = parseInt(el.itemDay.value, 10);
       const day = (!Number.isNaN(dayVal) && dayVal >= 1 && dayVal <= 31) ? dayVal : null;
       if (!name || amount <= 0) return;
-      getState().items.push({ id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5), type: newItemType, name, day, amount, enabled: true });
-      el.itemName.value = ''; el.itemDay.value = ''; el.itemAmount.value = '';
+      const isFixed = newItemType === 'expense' && el.itemFixed.checked;
+      const newId = 'i-' + Date.now() + Math.random().toString(36).slice(2, 5);
+      const newItem = { id: newId, type: newItemType, name, day, amount, enabled: true, fixed: isFixed, ...(isFixed ? { fixedKey: newId } : {}) };
+      getState().items.push(newItem);
+      if (isFixed) syncFixedExpenseToNextMonth(newItem);
+      el.itemName.value = ''; el.itemDay.value = ''; el.itemAmount.value = ''; el.itemFixed.checked = false;
       saveStore(); renderItems(); renderSummary();
     });
 
     el.itemsList.addEventListener('change', (e) => {
-      const id = e.target.dataset.toggleId;
-      if (!id) return;
-      const item = getState().items.find(i => i.id === id);
-      if (item) { item.enabled = e.target.checked; saveStore(); renderItems(); renderSummary(); }
+      const toggleId = e.target.dataset.toggleId;
+      if (toggleId) {
+        const item = getState().items.find(i => i.id === toggleId);
+        if (item) { item.enabled = e.target.checked; saveStore(); renderItems(); renderSummary(); }
+        return;
+      }
+      const fixedId = e.target.dataset.fixedId;
+      if (fixedId) {
+        const item = getState().items.find(i => i.id === fixedId);
+        if (item && item.type === 'expense') {
+          item.fixed = e.target.checked;
+          if (item.fixed && !item.fixedKey) item.fixedKey = item.id;
+          syncFixedExpenseToNextMonth(item);
+          saveStore(); renderItems();
+        }
+      }
     });
 
     el.itemsList.addEventListener('click', (e) => {
