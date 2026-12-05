@@ -164,21 +164,29 @@
 
     .items-list { display: flex; flex-direction: column; gap: 8px; }
     .empty-state { text-align: center; padding: 16px; font-size: 12px; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
-    .item-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg); }
+    .item-row { display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg); }
     .item-row.disabled { opacity: 0.45; }
+    .item-row.paid .item-name, .item-row.paid .item-amount-btn { text-decoration: line-through; opacity: 0.65; }
+    .item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .item-bottom { display: flex; align-items: center; gap: 6px; padding-left: 26px; }
     .item-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
     .item-left input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; flex-shrink: 0; }
     .item-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .day-badge { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--content); color: var(--muted); flex-shrink: 0; }
-    .item-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .item-amount { font-size: 13px; font-weight: 700; }
+    .item-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .item-amount-btn { border: none; background: transparent; padding: 2px 4px; font-size: 13px; font-weight: 700; cursor: pointer; border-bottom: 1px dashed currentColor; border-radius: 0; }
+    .amount-edit-input { width: 104px !important; padding: 4px 8px !important; font-size: 13px !important; font-weight: 700 !important; border-radius: 7px !important; text-align: right; }
     .del-btn { border: none; background: transparent; color: var(--muted); font-size: 13px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
     .fixed-check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
     .fixed-check-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); margin: 0; }
-    .fixed-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--content); color: var(--muted); cursor: pointer; user-select: none; flex-shrink: 0; }
+    .fixed-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--content); color: var(--muted); cursor: pointer; user-select: none; flex-shrink: 0; }
     .fixed-toggle input[type="checkbox"] { width: 12px; height: 12px; accent-color: var(--primary); margin: 0; }
     .fixed-toggle.active { border-color: var(--primary); background: rgba(37, 99, 235, 0.12); color: var(--primary); }
+    .paid-btn { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; cursor: pointer; }
+    .paid-btn.unpaid { background: var(--error-bg); color: var(--error); border-color: rgba(220, 38, 38, 0.25); }
+    .paid-btn.paid { background: var(--success-bg); color: var(--success); border-color: rgba(22, 163, 74, 0.25); }
+    .expense-status-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; padding: 8px 10px; border-radius: 10px; background: var(--content); color: var(--muted); }
 
     .history-card {
       border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg);
@@ -359,6 +367,11 @@
           </label>
         </form>
 
+        <div id="expenseStatusBar" class="expense-status-bar hidden">
+          <span>미납 지출 <strong id="unpaidSummary" class="tabular" style="color:var(--error);">0원</strong></span>
+          <span>납부 완료 <strong id="paidSummary" class="tabular" style="color:var(--success);">0원</strong></span>
+        </div>
+
         <div id="itemsList" class="items-list"></div>
       </section>
     </div>
@@ -432,6 +445,7 @@
             id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
             enabled: true,
             fixed: true,
+            paid: false,
             fixedKey: it.fixedKey || it.id
           })),
         updatedAt: new Date().toISOString()
@@ -454,6 +468,7 @@
             id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
             enabled: true,
             fixed: true,
+            paid: false,
             fixedKey: fKey
           });
           nextMonth.updatedAt = new Date().toISOString();
@@ -506,6 +521,7 @@
     let activeMonth = getTodayMonthKey();
     let activeTab = 'manage';
     let newItemType = 'expense';
+    let editingAmountId = null;
 
     function getState() {
       if (!store.months[activeMonth]) {
@@ -538,7 +554,10 @@
 
     function calcMonthMetrics(data) {
       const salaryContribution = data.includeSalary ? (Number(data.salary) || 0) : 0;
-      const extraNet = (data.items || []).reduce((acc, item) => !item.enabled ? acc : acc + (item.type === 'income' ? item.amount : -item.amount), 0);
+      const extraNet = (data.items || []).reduce((acc, item) => {
+        if (!item.enabled || (item.type === 'expense' && item.paid)) return acc;
+        return acc + (item.type === 'income' ? item.amount : -item.amount);
+      }, 0);
       const projected = (Number(data.current) || 0) + salaryContribution + extraNet;
       const target = Number(data.target) || 0;
       const diff = projected - target;
@@ -580,6 +599,9 @@
       itemAmount: document.getElementById('itemAmount'),
       itemFixed: document.getElementById('itemFixed'),
       itemFixedWrap: document.getElementById('itemFixedWrap'),
+      expenseStatusBar: document.getElementById('expenseStatusBar'),
+      unpaidSummary: document.getElementById('unpaidSummary'),
+      paidSummary: document.getElementById('paidSummary'),
       itemsList: document.getElementById('itemsList'),
       resetBtn: document.getElementById('resetBtn'),
       jumpMonthInput: document.getElementById('jumpMonthInput'),
@@ -625,6 +647,17 @@
 
     function renderItems() {
       const state = getState();
+      const expenses = (state.items || []).filter(i => i.type === 'expense' && i.enabled);
+      if (expenses.length > 0) {
+        const unpaidTotal = expenses.filter(i => !i.paid).reduce((s, i) => s + i.amount, 0);
+        const paidTotal = expenses.filter(i => i.paid).reduce((s, i) => s + i.amount, 0);
+        el.unpaidSummary.textContent = formatWon(unpaidTotal);
+        el.paidSummary.textContent = formatWon(paidTotal);
+        el.expenseStatusBar.classList.remove('hidden');
+      } else {
+        el.expenseStatusBar.classList.add('hidden');
+      }
+
       if (state.items.length === 0) {
         el.itemsList.innerHTML = '<div class="empty-state">등록된 추가 수입/지출이 없습니다.</div>';
         return;
@@ -632,32 +665,48 @@
       const sorted = [...state.items].sort((a, b) => (a.day || 99) - (b.day || 99));
       el.itemsList.innerHTML = sorted.map(item => {
         const isExpense = item.type === 'expense';
+        const isPaid = isExpense && !!item.paid;
         const sign = isExpense ? '-' : '+';
         const color = isExpense ? 'var(--error)' : 'var(--success)';
         const dayBadge = item.day ? `<span class="day-badge">${item.day}일</span>` : '';
-        const fixedControl = isExpense ? `
-          <label class="fixed-toggle ${item.fixed ? 'active' : ''}" title="고정지출 (다음 달 자동 반영)">
-            <input type="checkbox" data-fixed-id="${item.id}" ${item.fixed ? 'checked' : ''} />
-            <span>고정</span>
-          </label>
+        const amountHtml = editingAmountId === item.id
+          ? `<input type="text" inputmode="numeric" class="amount-edit-input tabular" data-amount-input-id="${item.id}" value="${item.amount}" aria-label="금액 수정" />`
+          : `<button type="button" class="item-amount-btn tabular" style="color:${color};" data-edit-amount-id="${item.id}" title="눌러서 금액 수정">${sign}${formatWon(item.amount)}</button>`;
+        const bottomRow = isExpense ? `
+          <div class="item-bottom">
+            <button type="button" class="paid-btn ${isPaid ? 'paid' : 'unpaid'}" data-paid-id="${item.id}">
+              ${isPaid ? '✓ 납부완료' : '미납'}
+            </button>
+            <label class="fixed-toggle ${item.fixed ? 'active' : ''}" title="고정지출 (다음 달 자동 반영)">
+              <input type="checkbox" data-fixed-id="${item.id}" ${item.fixed ? 'checked' : ''} />
+              <span>고정</span>
+            </label>
+          </div>
         ` : '';
         return `
-          <div class="item-row ${item.enabled ? '' : 'disabled'}">
-            <label class="item-left">
-              <input type="checkbox" data-toggle-id="${item.id}" ${item.enabled ? 'checked' : ''} />
-              <div class="item-title-wrap">
-                <span class="item-name">${escapeHtml(item.name)}</span>
-                ${dayBadge}
+          <div class="item-row ${item.enabled ? '' : 'disabled'} ${isPaid ? 'paid' : ''}">
+            <div class="item-top">
+              <label class="item-left">
+                <input type="checkbox" data-toggle-id="${item.id}" ${item.enabled ? 'checked' : ''} />
+                <div class="item-title-wrap">
+                  <span class="item-name">${escapeHtml(item.name)}</span>
+                  ${dayBadge}
+                </div>
+              </label>
+              <div class="item-right">
+                ${amountHtml}
+                <button type="button" class="del-btn" data-delete-id="${item.id}" aria-label="삭제">✕</button>
               </div>
-            </label>
-            <div class="item-right">
-              ${fixedControl}
-              <span class="item-amount tabular" style="color:${color};">${sign}${formatWon(item.amount)}</span>
-              <button type="button" class="del-btn" data-delete-id="${item.id}" aria-label="삭제">✕</button>
             </div>
+            ${bottomRow}
           </div>
         `;
       }).join('');
+
+      if (editingAmountId) {
+        const input = el.itemsList.querySelector(`[data-amount-input-id="${editingAmountId}"]`);
+        if (input) { input.focus(); input.select(); }
+      }
     }
 
     function renderSummary() {
@@ -673,7 +722,7 @@
       let preExpenses = 0;
       let preIncome = 0;
       (state.items || []).forEach(item => {
-        if (!item.enabled || !item.day || item.day >= sDay) return;
+        if (!item.enabled || !item.day || item.day >= sDay || (item.type === 'expense' && item.paid)) return;
         if (item.type === 'expense') preExpenses += item.amount;
         else preIncome += item.amount;
       });
@@ -898,12 +947,60 @@
       }
     });
 
+    function commitAmountEdit(input) {
+      const id = input.dataset.amountInputId;
+      if (!id) return;
+      const newAmount = parseWon(input.value);
+      const item = getState().items.find(i => i.id === id);
+      editingAmountId = null;
+      if (item && newAmount > 0) {
+        item.amount = newAmount;
+        saveStore();
+      }
+      renderItems();
+      renderSummary();
+    }
+
     el.itemsList.addEventListener('click', (e) => {
+      const paidBtn = e.target.closest('[data-paid-id]');
+      if (paidBtn) {
+        const item = getState().items.find(i => i.id === paidBtn.dataset.paidId);
+        if (item && item.type === 'expense') {
+          item.paid = !item.paid;
+          saveStore(); renderItems(); renderSummary();
+        }
+        return;
+      }
+      const editBtn = e.target.closest('[data-edit-amount-id]');
+      if (editBtn) {
+        editingAmountId = editBtn.dataset.editAmountId;
+        renderItems();
+        return;
+      }
       const btn = e.target.closest('[data-delete-id]');
       if (!btn) return;
       const s = getState();
       s.items = s.items.filter(i => i.id !== btn.dataset.deleteId);
+      if (editingAmountId === btn.dataset.deleteId) editingAmountId = null;
       saveStore(); renderItems(); renderSummary();
+    });
+
+    el.itemsList.addEventListener('keydown', (e) => {
+      const input = e.target.closest('[data-amount-input-id]');
+      if (!input) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitAmountEdit(input);
+      } else if (e.key === 'Escape') {
+        editingAmountId = null;
+        renderItems();
+      }
+    });
+
+    el.itemsList.addEventListener('focusout', (e) => {
+      const input = e.target.closest('[data-amount-input-id]');
+      if (!input || editingAmountId !== input.dataset.amountInputId) return;
+      commitAmountEdit(input);
     });
 
     el.prevMonthBtn.addEventListener('click', () => openMonth(shiftMonthKey(activeMonth, -1)));
