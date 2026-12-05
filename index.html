@@ -258,7 +258,7 @@
             <span id="prePaydayBadge" class="badge" style="font-size:11px;">유지 가능</span>
           </div>
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
-            <span id="prePaydayDetail" class="tabular" style="font-size:12px;color:var(--muted);">10일 이하 지출 0원</span>
+            <span id="prePaydayDetail" class="tabular" style="font-size:12px;color:var(--muted);">9일 이전 지출 0원</span>
             <strong id="prePaydayBalance" class="tabular" style="font-size:16px;font-weight:800;">0원</strong>
           </div>
         </div>
@@ -612,10 +612,11 @@
       el.targetDisplay.textContent = formatWon(target);
 
       const sDay = Number(state.salaryDay) || 10;
+      const preCutoffDay = Math.max(1, sDay - 1);
       let preExpenses = 0;
       let preIncome = 0;
       (state.items || []).forEach(item => {
-        if (!item.enabled || !item.day || item.day > sDay) return;
+        if (!item.enabled || !item.day || item.day >= sDay) return;
         if (item.type === 'expense') preExpenses += item.amount;
         else preIncome += item.amount;
       });
@@ -628,8 +629,8 @@
 
       preTitle.textContent = `${sDay}일 전 남는 잔액`;
       preDetail.textContent = preIncome > 0
-        ? `${sDay}일 이하 지출 -${formatWon(preExpenses)} · 수입 +${formatWon(preIncome)}`
-        : `${sDay}일 이하 지출 ${preExpenses > 0 ? '-' + formatWon(preExpenses) : '0원'}`;
+        ? `${preCutoffDay}일 이전 지출 -${formatWon(preExpenses)} · 수입 +${formatWon(preIncome)}`
+        : `${preCutoffDay}일 이전 지출 ${preExpenses > 0 ? '-' + formatWon(preExpenses) : '0원'}`;
       preBal.textContent = formatWon(preBalance);
 
       if (preBalance < 0) {
