@@ -265,6 +265,14 @@
             <div class="mini-label">말일 유지 목표</div>
             <div id="targetDisplay" class="mini-value tabular">0원</div>
           </div>
+          <div class="mini-box">
+            <div class="mini-label">총 수입</div>
+            <div id="totalIncomeDisplay" class="mini-value tabular" style="color:var(--success);">0원</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">총 지출</div>
+            <div id="totalExpenseDisplay" class="mini-value tabular" style="color:var(--error);">0원</div>
+          </div>
         </div>
 
         <div class="mini-box" style="border:1px solid var(--card-border);display:flex;flex-direction:column;gap:6px;">
@@ -557,15 +565,18 @@
 
     function calcMonthMetrics(data) {
       const salaryContribution = data.includeSalary ? (Number(data.salary) || 0) : 0;
-      const extraNet = (data.items || []).reduce((acc, item) => {
+      const items = data.items || [];
+      const extraNet = items.reduce((acc, item) => {
         if (!item.enabled || (item.type === 'expense' && item.paid)) return acc;
         return acc + (item.type === 'income' ? item.amount : -item.amount);
       }, 0);
+      const totalIncome = salaryContribution + items.reduce((acc, item) => (!item.enabled || item.type !== 'income') ? acc : acc + item.amount, 0);
+      const totalExpense = items.reduce((acc, item) => (!item.enabled || item.type !== 'expense') ? acc : acc + item.amount, 0);
       const projected = (Number(data.current) || 0) + salaryContribution + extraNet;
       const target = Number(data.target) || 0;
       const diff = projected - target;
       const pct = target <= 0 ? (projected >= 0 ? 100 : 0) : Math.max(0, Math.min(100, Math.round((projected / target) * 100)));
-      return { projected, target, diff, pct, extraNet };
+      return { projected, target, diff, pct, extraNet, totalIncome, totalExpense };
     }
 
     const el = {
@@ -587,6 +598,8 @@
       progressBar: document.getElementById('progressBar'),
       projectedAmount: document.getElementById('projectedAmount'),
       targetDisplay: document.getElementById('targetDisplay'),
+      totalIncomeDisplay: document.getElementById('totalIncomeDisplay'),
+      totalExpenseDisplay: document.getElementById('totalExpenseDisplay'),
       dailyHint: document.getElementById('dailyHint'),
       targetInput: document.getElementById('targetInput'),
       currentInput: document.getElementById('currentInput'),
@@ -720,10 +733,12 @@
     function renderSummary() {
       const state = getState();
       const { isCurrentMonth, daysLeft } = updateDateInfo();
-      const { projected, target, diff, pct, extraNet } = calcMonthMetrics(state);
+      const { projected, target, diff, pct, extraNet, totalIncome, totalExpense } = calcMonthMetrics(state);
 
       el.projectedAmount.textContent = formatWon(projected);
       el.targetDisplay.textContent = formatWon(target);
+      el.totalIncomeDisplay.textContent = (totalIncome > 0 ? '+' : '') + formatWon(totalIncome);
+      el.totalExpenseDisplay.textContent = (totalExpense > 0 ? '-' : '') + formatWon(totalExpense);
 
       const sDay = Number(state.salaryDay) || 10;
       const preCutoffDay = Math.max(1, sDay - 1);
