@@ -994,9 +994,16 @@
     el.itemsList.addEventListener('click', (e) => {
       const paidBtn = e.target.closest('[data-paid-id]');
       if (paidBtn) {
-        const item = getState().items.find(i => i.id === paidBtn.dataset.paidId);
+        const s = getState();
+        const item = s.items.find(i => i.id === paidBtn.dataset.paidId);
         if (item && item.type === 'expense') {
           item.paid = !item.paid;
+          if (item.enabled) {
+            s.current = item.paid
+              ? Math.max(0, (Number(s.current) || 0) - item.amount)
+              : (Number(s.current) || 0) + item.amount;
+            syncInputs();
+          }
           saveStore(); renderItems(); renderSummary();
         }
         return;
