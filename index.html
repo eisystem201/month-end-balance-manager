@@ -567,10 +567,10 @@
       const salaryContribution = data.includeSalary ? (Number(data.salary) || 0) : 0;
       const items = data.items || [];
       const extraNet = items.reduce((acc, item) => {
-        if (!item.enabled || (item.type === 'expense' && item.paid)) return acc;
+        if (!item.enabled || (item.type === 'expense' && item.paid) || (item.type === 'income' && item.appliedToBalance)) return acc;
         return acc + (item.type === 'income' ? item.amount : -item.amount);
       }, 0);
-      const totalIncome = salaryContribution + items.reduce((acc, item) => (!item.enabled || item.type !== 'income') ? acc : acc + item.amount, 0);
+      const totalIncome = ((data.includeSalary || data.salaryApplied) ? (Number(data.salary) || 0) : 0) + items.reduce((acc, item) => (!item.enabled || item.type !== 'income') ? acc : acc + item.amount, 0);
       const totalExpense = items.reduce((acc, item) => (!item.enabled || item.type !== 'expense') ? acc : acc + item.amount, 0);
       const projected = (Number(data.current) || 0) + salaryContribution + extraNet;
       const target = Number(data.target) || 0;
@@ -745,7 +745,7 @@
       let preExpenses = 0;
       let preIncome = 0;
       (state.items || []).forEach(item => {
-        if (!item.enabled || !item.day || item.day >= sDay || (item.type === 'expense' && item.paid)) return;
+        if (!item.enabled || !item.day || item.day >= sDay || (item.type === 'expense' && item.paid) || (item.type === 'income' && item.appliedToBalance)) return;
         if (item.type === 'expense') preExpenses += item.amount;
         else preIncome += item.amount;
       });
@@ -865,9 +865,24 @@
       el.includeSalary.checked = state.includeSalary;
     }
 
+    function applyAutoSalaryIfDue() {
+      if (activeMonth !== getTodayMonthKey()) return;
+      const s = getState();
+      const sDay = Number(s.salaryDay) || 10;
+      const todayDay = new Date().getDate();
+      const salaryAmt = Number(s.salary) || 0;
+      if (todayDay > sDay && s.includeSalary && !s.salaryApplied && salaryAmt > 0) {
+        s.current = (Number(s.current) || 0) + salaryAmt;
+        s.includeSalary = false;
+        s.salaryApplied = true;
+        saveStore();
+      }
+    }
+
     function openMonth(monthKey) {
       activeMonth = monthKey;
       activeTab = 'manage';
+      applyAutoSalaryIfDue();
       syncInputs();
       renderItems();
       renderSummary();
@@ -942,10 +957,26 @@
       const dayVal = parseInt(el.itemDay.value, 10);
       const day = (!Number.isNaN(dayVal) && dayVal >= 1 && dayVal <= 31) ? dayVal : null;
       if (!name || amount <= 0) return;
+      const s = getState();
       const isFixed = newItemType === 'expense' && el.itemFixed.checked;
       const newId = 'i-' + Date.now() + Math.random().toString(36).slice(2, 5);
-      const newItem = { id: newId, type: newItemType, name, day, amount, enabled: true, fixed: isFixed, ...(isFixed ? { fixedKey: newId } : {}) };
-      getState().items.push(newItem);
+      const newItem = {
+        id: newId,
+        type: newItemType,
+        name,
+        day,
+        amount,
+        enabled: true,
+        fixed: isFixed,
+        paid: newItemType === 'expense',
+        appliedToBalance: newItemType === 'income',
+        ...(isFixed ? { fixedKey: newId } : {})
+      };
+      s.items.push(newItem);
+      s.current = newItemType === 'income'
+        ? (Number(s.current) || 0) + amount
+        : Math.max(0, (Number(s.current) || 0) - amount);
+      syncInputs();
       if (isFixed) syncFixedExpenseToNextMonth(newItem);
       el.itemName.value = ''; el.itemDay.value = ''; el.itemAmount.value = ''; el.itemFixed.checked = false;
       saveStore(); renderItems(); renderSummary();
@@ -974,10 +1005,21 @@
       const id = input.dataset.amountInputId;
       if (!id) return;
       const newAmount = parseWon(input.value);
-      const item = getState().items.find(i => i.id === id);
+      const s = getState();
+      const item = s.items.find(i => i.id === id);
       editingAmountId = null;
       if (item && newAmount > 0) {
+        const diff = newAmount - item.amount;
         item.amount = newAmount;
+        if (item.enabled && diff !== 0) {
+          if (item.type === 'expense' && item.paid) {
+            s.current = Math.max(0, (Number(s.current) || 0) - diff);
+            syncInputs();
+          } else if (item.type === 'income' && item.appliedToBalance) {
+            s.current = Math.max(0, (Number(s.current) || 0) + diff);
+            syncInputs();
+          }
+        }
         saveStore();
       }
       renderItems();
@@ -1040,6 +1082,16 @@
       const btn = e.target.closest('[data-delete-id]');
       if (!btn) return;
       const s = getState();
+      const target = s.items.find(i => i.id === btn.dataset.deleteId);
+      if (target && target.enabled) {
+        if (target.type === 'expense' && target.paid) {
+          s.current = (Number(s.current) || 0) + target.amount;
+          syncInputs();
+        } else if (target.type === 'income' && target.appliedToBalance) {
+          s.current = Math.max(0, (Number(s.current) || 0) - target.amount);
+          syncInputs();
+        }
+      }
       s.items = s.items.filter(i => i.id !== btn.dataset.deleteId);
       if (editingAmountId === btn.dataset.deleteId) editingAmountId = null;
       if (editingDayId === btn.dataset.deleteId) editingDayId = null;
@@ -1111,6 +1163,7 @@
     });
 
     el.historyCountBadge.textContent = Object.keys(store.months).length;
+    applyAutoSalaryIfDue();
     syncInputs();
     updateTypeButtons();
     renderItems();
