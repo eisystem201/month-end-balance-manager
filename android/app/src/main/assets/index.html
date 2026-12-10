@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="말일 잔액 관리" />
+  <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>말일 잔액 관리기</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --content: #f1f5f9;
+      --border: #e2e8f0;
+      --card-border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #16a34a;
+      --success-bg: rgba(22, 163, 74, 0.14);
+      --error: #dc2626;
+      --error-bg: rgba(220, 38, 38, 0.14);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --content: #0f172a;
+        --border: #334155;
+        --card-border: #334155;
+        --fg: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --success: #22c55e;
+        --success-bg: rgba(34, 197, 94, 0.18);
+        --error: #f87171;
+        --error-bg: rgba(248, 113, 113, 0.18);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 448px; margin: 0 auto; padding: 20px 16px 48px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .subtitle { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .btn-outline {
+      font-size: 12px; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer;
+    }
+    .btn-outline:active { transform: scale(0.96); }
+
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px;
+      border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+    }
+    .tab-btn {
+      padding: 8px 0; font-size: 12px; font-weight: 700; border-radius: 8px;
+      border: none; background: transparent; color: var(--muted); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .tab-btn.active { background: var(--primary); color: var(--primary-fg); }
+    .tab-count {
+      font-size: 11px; padding: 1px 6px; border-radius: 999px;
+      background: var(--content); color: var(--muted);
+    }
+
+    .month-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+    }
+    .month-nav-btn {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 8px; cursor: pointer;
+    }
+    .month-nav-btn:active { background: var(--content); }
+    .month-center { display: flex; align-items: center; gap: 8px; }
+    .month-label { font-size: 14px; font-weight: 700; }
+    .today-pill {
+      border: none; background: var(--content); color: var(--primary);
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .badge-row { display: flex; align-items: center; gap: 8px; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .dday { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .status-label { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+    .hero-amount { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; margin-top: 2px; }
+
+    .progress-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .progress-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .progress-head strong { color: var(--fg); }
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: var(--content); border: 1px solid var(--card-border); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; width: 0%; transition: width 0.25s ease; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 10px; border-top: 1px solid var(--card-border); }
+    .mini-box { background: var(--content); border-radius: 12px; padding: 12px; }
+    .mini-label { font-size: 12px; color: var(--muted); }
+    .mini-value { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .hint-box { font-size: 12px; background: var(--content); color: var(--muted); padding: 10px 12px; border-radius: 10px; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-divider { padding-top: 12px; border-top: 1px solid var(--card-border); }
+    .field-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    label.field-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .check-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }
+    .check-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; }
+
+    .input-wrap { position: relative; width: 100%; }
+    input[type="text"], input[type="number"], input[type="month"] {
+      width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      border-radius: 12px; padding: 12px 36px 12px 14px; font-size: 16px; font-weight: 700;
+      outline: none; -webkit-appearance: none; appearance: none;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, input[type="month"]:focus {
+      border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+    }
+    .unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+
+    .quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .quick-btn { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: none; background: var(--content); color: var(--muted); cursor: pointer; }
+    .quick-btn:active { transform: scale(0.95); }
+    .small-hint { margin: 0; font-size: 12px; color: var(--muted); }
+
+    .add-form { background: var(--content); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+    .type-btn { padding: 7px 0; font-size: 12px; font-weight: 700; border-radius: 7px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+    .type-btn.active-expense { background: var(--error); color: #fff; }
+    .type-btn.active-income { background: var(--success); color: #fff; }
+    .form-row-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+    .form-row-submit { display: flex; gap: 8px; }
+    .compact-input { padding: 9px 12px !important; font-size: 13px !important; font-weight: 600 !important; border-radius: 9px !important; }
+    .compact-input.with-unit { padding-right: 30px !important; }
+    .btn-primary { padding: 0 16px; border-radius: 9px; border: none; background: var(--primary); color: var(--primary-fg); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .btn-primary:active { transform: scale(0.96); }
+
+    .items-list { display: flex; flex-direction: column; gap: 8px; }
+    .empty-state { text-align: center; padding: 16px; font-size: 12px; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
+    .item-row { display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg); }
+    .item-row.disabled { opacity: 0.45; }
+    .item-row.paid .item-name, .item-row.paid .item-amount-btn { text-decoration: line-through; opacity: 0.65; }
+    .item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .item-bottom { display: flex; align-items: center; gap: 6px; padding-left: 26px; }
+    .item-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
+    .item-left input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; flex-shrink: 0; }
+    .item-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .day-badge { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--content); color: var(--muted); flex-shrink: 0; }
+    .day-badge-btn { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--content); color: var(--muted); border: 1px dashed var(--border); cursor: pointer; flex-shrink: 0; }
+    .day-edit-input { width: 54px !important; padding: 3px 6px !important; font-size: 12px !important; font-weight: 700 !important; border-radius: 6px !important; text-align: center; flex-shrink: 0; }
+    .item-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .item-amount-btn { border: none; background: transparent; padding: 2px 4px; font-size: 13px; font-weight: 700; cursor: pointer; border-bottom: 1px dashed currentColor; border-radius: 0; }
+    .amount-edit-input { width: 104px !important; padding: 4px 8px !important; font-size: 13px !important; font-weight: 700 !important; border-radius: 7px !important; text-align: right; }
+    .del-btn { border: none; background: transparent; color: var(--muted); font-size: 13px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+    .fixed-check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
+    .fixed-check-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); margin: 0; }
+    .fixed-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--content); color: var(--muted); cursor: pointer; user-select: none; flex-shrink: 0; }
+    .fixed-toggle input[type="checkbox"] { width: 12px; height: 12px; accent-color: var(--primary); margin: 0; }
+    .fixed-toggle.active { border-color: var(--primary); background: rgba(37, 99, 235, 0.12); color: var(--primary); }
+    .paid-btn { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; cursor: pointer; }
+    .paid-btn.unpaid { background: var(--error-bg); color: var(--error); border-color: rgba(220, 38, 38, 0.25); }
+    .paid-btn.paid { background: var(--success-bg); color: var(--success); border-color: rgba(22, 163, 74, 0.25); }
+    .expense-status-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; padding: 8px 10px; border-radius: 10px; background: var(--content); color: var(--muted); }
+
+    .history-card {
+      border-radius: 12px; border: 1px solid var(--card-border); background: var(--bg);
+      padding: 13px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .history-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .history-title-btn {
+      border: none; background: transparent; padding: 0; color: var(--fg);
+      display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left;
+    }
+    .history-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 12px; }
+    .history-bar-row { display: flex; align-items: center; gap: 8px; }
+    .history-bar-track { flex: 1; height: 6px; border-radius: 999px; background: var(--content); overflow: hidden; }
+    .history-bar-fill { height: 100%; border-radius: 999px; }
+
+    .bridge-card { border-color: var(--primary) !important; background: var(--card); }
+    .action-stack { display: flex; flex-direction: column; gap: 8px; }
+    .btn-block {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: none;
+      background: var(--primary); color: var(--primary-fg); font-size: 13px; font-weight: 700;
+      cursor: pointer; text-decoration: none; text-align: center;
+    }
+    .btn-block:active { transform: scale(0.98); }
+    .btn-sync-outline {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--content); color: var(--fg); font-size: 12px; font-weight: 600;
+      cursor: pointer; text-decoration: none; text-align: center;
+    }
+    .btn-sync-outline:active { transform: scale(0.97); }
+    .sync-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .backup-textarea {
+      width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      border-radius: 10px; padding: 10px 12px; font-size: 12px; font-family: monospace;
+      resize: vertical; outline: none;
+    }
+    .backup-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
+
+    footer { text-align: center; font-size: 12px; color: var(--muted); padding-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>말일 잔액 관리</h1>
+        <p id="dateSubtitle" class="subtitle"></p>
+      </div>
+      <button id="resetBtn" type="button" class="btn-outline">이 달 초기화</button>
+    </header>
+
+    <section id="exportBridgeBanner" class="card bridge-card hidden">
+      <div id="exportBridgeContent" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+
+    <div class="tabs">
+      <button type="button" id="tabManageBtn" class="tab-btn active">잔액 관리</button>
+      <button type="button" id="tabHistoryBtn" class="tab-btn">
+        <span>월별 히스토리</span>
+        <span id="historyCountBadge" class="tab-count tabular">0</span>
+      </button>
+    </div>
+
+    <!-- MANAGE VIEW -->
+    <div id="manageView" style="display:flex;flex-direction:column;gap:14px;">
+      <section id="nativeImportBanner" class="card bridge-card hidden">
+        <div>
+          <h2>기존 웹 데이터 불러오기</h2>
+          <p class="subtitle">기존 웹 브라우저에서 입력하던 내역이 있다면 1번의 터치로 초기화 없이 그대로 가져옵니다.</p>
+        </div>
+        <div class="action-stack">
+          <button type="button" id="nativeFetchWebBtn" class="btn-block">🌐 기존 웹 데이터 바로 불러오기</button>
+          <div class="sync-grid">
+            <button type="button" id="nativePasteOpenBtn" class="btn-sync-outline">📋 백업 코드 붙여넣기</button>
+            <button type="button" id="nativeStartFreshBtn" class="btn-sync-outline">새로 시작하기</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="month-bar">
+        <button type="button" id="prevMonthBtn" class="month-nav-btn" aria-label="이전 달">◀</button>
+        <div class="month-center">
+          <span id="activeMonthLabel" class="month-label tabular"></span>
+          <button type="button" id="goTodayBtn" class="today-pill hidden">이번 달</button>
+        </div>
+        <button type="button" id="nextMonthBtn" class="month-nav-btn" aria-label="다음 달">▶</button>
+      </div>
+
+      <section class="card">
+        <div>
+          <div class="badge-row">
+            <span id="statusBadge" class="badge">계산 중</span>
+            <span id="dDayBadge" class="dday"></span>
+          </div>
+          <p id="statusLabel" class="status-label">말일 기준 부족한 금액</p>
+          <div id="diffAmount" class="hero-amount tabular">0원</div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-head">
+            <span>목표 달성률</span>
+            <strong id="progressText" class="tabular">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="progressBar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="mini-box">
+            <div class="mini-label">말일 예상 잔액</div>
+            <div id="projectedAmount" class="mini-value tabular">0원</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">말일 유지 목표</div>
+            <div id="targetDisplay" class="mini-value tabular">0원</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">총 수입</div>
+            <div id="totalIncomeDisplay" class="mini-value tabular" style="color:var(--success);">0원</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">총 지출</div>
+            <div id="totalExpenseDisplay" class="mini-value tabular" style="color:var(--error);">0원</div>
+          </div>
+        </div>
+
+        <div class="mini-box" style="border:1px solid var(--card-border);display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span id="prePaydayTitle" style="font-size:12px;font-weight:700;">10일 전 남는 잔액</span>
+            <span id="prePaydayBadge" class="badge" style="font-size:11px;">유지 가능</span>
+          </div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+            <span id="prePaydayDetail" class="tabular" style="font-size:12px;color:var(--muted);">9일 이전 지출 0원</span>
+            <strong id="prePaydayBalance" class="tabular" style="font-size:16px;font-weight:800;">0원</strong>
+          </div>
+        </div>
+
+        <div id="dailyHint" class="hint-box hidden"></div>
+      </section>
+
+      <section class="card">
+        <h2>기본 금액 설정</h2>
+
+        <div class="field">
+          <label for="targetInput" class="field-label">말일 필수 유지 금액</label>
+          <div class="input-wrap">
+            <input id="targetInput" type="text" inputmode="numeric" class="tabular" placeholder="예: 3,000,000" />
+            <span class="unit">원</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick="target" data-delta="100000" class="quick-btn">+10만</button>
+            <button type="button" data-quick="target" data-delta="500000" class="quick-btn">+50만</button>
+            <button type="button" data-quick="target" data-delta="1000000" class="quick-btn">+100만</button>
+          </div>
+        </div>
+
+        <div class="field field-divider">
+          <label for="currentInput" class="field-label">현재 계좌 잔액</label>
+          <div class="input-wrap">
+            <input id="currentInput" type="text" inputmode="numeric" class="tabular" placeholder="예: 850,000" />
+            <span class="unit">원</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick="current" data-delta="100000" class="quick-btn">+10만</button>
+            <button type="button" data-quick="current" data-delta="500000" class="quick-btn">+50만</button>
+            <button type="button" data-quick="current" data-delta="1000000" class="quick-btn">+100만</button>
+          </div>
+        </div>
+
+        <div class="field field-divider">
+          <div class="field-header">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <input id="salaryDayInput" type="number" min="1" max="31" value="10" aria-label="급여일" class="tabular" style="width:46px;padding:3px 6px;font-size:12px;text-align:center;border-radius:8px;" />
+              <label for="salaryInput" class="field-label">일 예정 급여</label>
+            </div>
+            <label class="check-label">
+              <input id="includeSalary" type="checkbox" checked />
+              <span>예상 잔액에 포함</span>
+            </label>
+          </div>
+          <div class="input-wrap">
+            <input id="salaryInput" type="text" inputmode="numeric" class="tabular" placeholder="예: 3,200,000" />
+            <span class="unit">원</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" data-quick="salary" data-delta="100000" class="quick-btn">+10만</button>
+            <button type="button" data-quick="salary" data-delta="500000" class="quick-btn">+50만</button>
+            <button type="button" data-quick="salary" data-delta="1000000" class="quick-btn">+100만</button>
+            <button type="button" data-clear="salary" class="quick-btn" style="color:var(--error);">지우기</button>
+          </div>
+          <p class="small-hint">급여가 이미 현재 잔액에 들어왔다면 체크를 해제하세요.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="field-header">
+          <div>
+            <h2>추가 예정 수입 / 지출</h2>
+            <p class="subtitle">카드값, 월세, 적금, 보너스 등</p>
+          </div>
+          <span id="extraNetSummary" class="tabular" style="font-size:12px;font-weight:700;">0원</span>
+        </div>
+
+        <form id="addItemForm" class="add-form">
+          <div class="type-toggle">
+            <button type="button" id="typeExpenseBtn" class="type-btn">- 예정 지출</button>
+            <button type="button" id="typeIncomeBtn" class="type-btn">+ 예정 수입</button>
+          </div>
+
+          <div class="form-row-3">
+            <input id="itemName" type="text" class="compact-input" placeholder="항목명 (예: 카드값)" required />
+            <input id="itemDay" type="number" min="1" max="31" class="compact-input tabular" placeholder="날짜(일)" />
+          </div>
+
+          <div class="form-row-submit">
+            <div class="input-wrap" style="flex:1;">
+              <input id="itemAmount" type="text" inputmode="numeric" class="compact-input with-unit tabular" placeholder="금액" required />
+              <span class="unit">원</span>
+            </div>
+            <button type="submit" class="btn-primary">추가</button>
+          </div>
+
+          <label id="itemFixedWrap" class="fixed-check-row">
+            <input id="itemFixed" type="checkbox" />
+            <span>고정지출 (다음 달에도 자동 반영)</span>
+          </label>
+        </form>
+
+        <div id="expenseStatusBar" class="expense-status-bar hidden">
+          <span>미납 지출 <strong id="unpaidSummary" class="tabular" style="color:var(--error);">0원</strong></span>
+          <span>납부 완료 <strong id="paidSummary" class="tabular" style="color:var(--success);">0원</strong></span>
+        </div>
+
+        <div id="itemsList" class="items-list"></div>
+      </section>
+
+      <section class="card" id="appSyncCard">
+        <div>
+          <h2>앱 설치 및 데이터 백업</h2>
+          <p class="subtitle">기존 입력값을 초기화 없이 보호하고 앱으로 연동합니다</p>
+        </div>
+
+        <div id="webAppActions" class="action-stack">
+          <button type="button" id="pwaInstallBtn" class="btn-block">📲 홈 화면에 앱으로 설치 (기존 데이터 자동 유지)</button>
+          <div id="pwaInstallGuide" class="hint-box hidden">
+            <strong>홈 화면 앱 설치 방법</strong><br />
+            • <strong>아이폰(Safari)</strong>: 하단 <strong>공유(□↑)</strong> 버튼 → <strong>홈 화면에 추가</strong><br />
+            • <strong>안드로이드(Chrome/삼성 인터넷)</strong>: 우측 상단 <strong>메뉴(⋮)</strong> → <strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong><br />
+            설치 시 현재 입력하신 모든 데이터가 초기화 없이 그대로 이어집니다.
+          </div>
+          <a id="apkDownloadLink" class="btn-sync-outline" href="https://github.com/eisystem201/month-end-balance-manager/releases/latest/download/month-end-balance-manager.apk" target="_blank" rel="noopener">📦 안드로이드 앱(APK) 다운로드</a>
+          <a id="sendToApkBtn" class="btn-sync-outline" href="#">📤 설치한 APK 앱으로 현재 데이터 보내기</a>
+        </div>
+
+        <div id="nativeAppActions" class="action-stack hidden">
+          <button type="button" id="nativeReimportWebBtn" class="btn-block">🌐 기존 웹에서 입력한 데이터 불러오기</button>
+        </div>
+
+        <div class="sync-grid">
+          <button type="button" id="copyBackupCodeBtn" class="btn-sync-outline">📋 백업 코드 복사</button>
+          <button type="button" id="toggleRestoreBoxBtn" class="btn-sync-outline">📥 백업 코드 복원</button>
+          <button type="button" id="downloadJsonBtn" class="btn-sync-outline">💾 파일 저장</button>
+          <label id="uploadJsonLabel" class="btn-sync-outline">
+            <span>📂 파일 복원</span>
+            <input id="uploadJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <div id="restoreBox" class="action-stack hidden">
+          <textarea id="restoreCodeInput" class="backup-textarea" rows="3" placeholder="복사한 백업 코드 또는 JSON 내용을 여기에 붙여넣으세요"></textarea>
+          <button type="button" id="applyRestoreCodeBtn" class="btn-block">복원 적용하기</button>
+        </div>
+
+        <p id="syncStatusMsg" class="small-hint hidden"></p>
+      </section>
+    </div>
+
+    <!-- HISTORY VIEW -->
+    <div id="historyView" class="hidden">
+      <section class="card">
+        <div>
+          <h2>월별 기록 히스토리</h2>
+          <p class="subtitle">각 월을 누르면 상세 내용을 보거나 수정할 수 있습니다.</p>
+        </div>
+
+        <div class="form-row-submit">
+          <input id="jumpMonthInput" type="month" class="compact-input tabular" style="flex:1;" />
+          <button type="button" id="jumpMonthBtn" class="btn-primary">해당 월 열기</button>
+        </div>
+
+        <div id="historyList" class="items-list"></div>
+      </section>
+    </div>
+
+    <footer>월별 기록은 이 기기에 자동으로 저장됩니다.</footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY_V2 = 'month_end_balance_standalone_v2';
+    const LEGACY_KEY_V1 = 'month_end_balance_standalone_v1';
+
+    function getTodayMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function shiftMonthKey(monthKey, delta) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthLabel(monthKey) {
+      const [y, m] = monthKey.split('-').map(Number);
+      return `${y}년 ${m}월`;
+    }
+
+    function createDefaultMonthData() {
+      return {
+        target: 3000000,
+        current: 800000,
+        salary: 2800000,
+        salaryDay: 10,
+        includeSalary: true,
+        items: [
+          { id: 'ex-1', type: 'expense', name: '카드대금', day: 25, amount: 1200000, enabled: true, fixed: false },
+          { id: 'ex-2', type: 'expense', name: '고정 공과금/통신비', day: 20, amount: 250000, enabled: true, fixed: true, fixedKey: 'ex-2' }
+        ],
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function cloneForNewMonth(src) {
+      return {
+        target: Number(src.target) || 0,
+        current: 0,
+        salary: Number(src.salary) || 0,
+        salaryDay: Number(src.salaryDay) || 10,
+        includeSalary: true,
+        items: (Array.isArray(src.items) ? src.items : [])
+          .filter(it => it.type === 'expense' && it.fixed)
+          .map(it => ({
+            ...it,
+            id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
+            enabled: true,
+            fixed: true,
+            paid: false,
+            fixedKey: it.fixedKey || it.id
+          })),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function syncFixedExpenseToNextMonth(item) {
+      if (!item || item.type !== 'expense') return;
+      const nextKey = shiftMonthKey(activeMonth, 1);
+      const nextMonth = store.months[nextKey];
+      if (!nextMonth) return;
+      if (!Array.isArray(nextMonth.items)) nextMonth.items = [];
+      const fKey = item.fixedKey || item.id;
+      if (item.fixed) {
+        item.fixedKey = fKey;
+        const exists = nextMonth.items.some(it => (it.fixedKey || it.id) === fKey);
+        if (!exists) {
+          nextMonth.items.push({
+            ...item,
+            id: 'i-' + Date.now() + Math.random().toString(36).slice(2, 5),
+            enabled: true,
+            fixed: true,
+            paid: false,
+            fixedKey: fKey
+          });
+          nextMonth.updatedAt = new Date().toISOString();
+        }
+      } else {
+        const beforeLen = nextMonth.items.length;
+        nextMonth.items = nextMonth.items.filter(it => (it.fixedKey || it.id) !== fKey);
+        if (nextMonth.items.length !== beforeLen) {
+          nextMonth.updatedAt = new Date().toISOString();
+        }
+      }
+    }
+
+    const isNativeApp = typeof window.AndroidBridge !== 'undefined';
+    const hadExistingWebData = !isNativeApp && Boolean(localStorage.getItem(STORAGE_KEY_V2) || localStorage.getItem(LEGACY_KEY_V1));
+    let hasSavedAppData = hadExistingWebData;
+    let importBannerDismissed = false;
+    let deferredInstallPrompt = null;
+
+    function encodeStoreBase64Url(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeStoreInput(rawText) {
+      const trimmed = String(rawText || '').trim();
+      if (!trimmed) throw new Error('빈 입력입니다.');
+      let jsonStr = trimmed;
+      if (!trimmed.startsWith('{')) {
+        let b64 = trimmed.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4 !== 0) b64 += '=';
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        jsonStr = new TextDecoder('utf-8').decode(bytes);
+      }
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed.months !== 'object' || Array.isArray(parsed.months) || Object.keys(parsed.months).length === 0) {
+        throw new Error('올바른 잔액 관리 백업 데이터가 아닙니다.');
+      }
+      return parsed;
+    }
+
+    function ensureCurrentMonthExists(parsed) {
+      const todayKey = getTodayMonthKey();
+      if (!parsed.months[todayKey]) {
+        const latestKey = Object.keys(parsed.months).sort().reverse()[0];
+        parsed.months[todayKey] = latestKey ? cloneForNewMonth(parsed.months[latestKey]) : createDefaultMonthData();
+      }
+      return parsed;
+    }
+
+    function loadStore() {
+      const todayKey = getTodayMonthKey();
+      try {
+        if (isNativeApp) {
+          const nativeRaw = window.AndroidBridge.loadData();
+          if (nativeRaw && nativeRaw.trim()) {
+            const parsed = JSON.parse(nativeRaw);
+            if (parsed && typeof parsed.months === 'object' && Object.keys(parsed.months).length > 0) {
+              hasSavedAppData = true;
+              ensureCurrentMonthExists(parsed);
+              try { localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(parsed)); } catch (e) {}
+              return parsed;
+            }
+          }
+          const webViewRaw = localStorage.getItem(STORAGE_KEY_V2);
+          if (webViewRaw) {
+            const parsed = JSON.parse(webViewRaw);
+            if (parsed && typeof parsed.months === 'object' && Object.keys(parsed.months).length > 0) {
+              hasSavedAppData = true;
+              ensureCurrentMonthExists(parsed);
+              try { window.AndroidBridge.saveData(JSON.stringify(parsed)); } catch (e) {}
+              return parsed;
+            }
+          }
+          hasSavedAppData = false;
+          return { months: { [todayKey]: createDefaultMonthData() } };
+        }
+
+        const raw = localStorage.getItem(STORAGE_KEY_V2);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.months === 'object') {
+            ensureCurrentMonthExists(parsed);
+            return parsed;
+          }
+        }
+        const legacyRaw = localStorage.getItem(LEGACY_KEY_V1);
+        if (legacyRaw) {
+          const old = JSON.parse(legacyRaw);
+          return {
+            months: {
+              [todayKey]: {
+                target: Number(old.target) || 0,
+                current: Number(old.current) || 0,
+                salary: Number(old.salary) || 0,
+                salaryDay: Number(old.salaryDay) || 10,
+                includeSalary: old.includeSalary !== false,
+                items: Array.isArray(old.items) ? old.items : [],
+                updatedAt: new Date().toISOString()
+              }
+            }
+          };
+        }
+      } catch (e) {}
+      return { months: { [todayKey]: createDefaultMonthData() } };
+    }
+
+    let store = loadStore();
+    let activeMonth = getTodayMonthKey();
+    let activeTab = 'manage';
+    let newItemType = 'expense';
+    let editingAmountId = null;
+    let editingDayId = null;
+
+    function getState() {
+      if (!store.months[activeMonth]) {
+        const prevKey = shiftMonthKey(activeMonth, -1);
+        const allKeys = Object.keys(store.months).sort().reverse();
+        const earlierKey = store.months[prevKey] ? prevKey : allKeys.find(k => k < activeMonth);
+        const sourceKey = earlierKey || allKeys[0];
+        store.months[activeMonth] = sourceKey ? cloneForNewMonth(store.months[sourceKey]) : createDefaultMonthData();
+        saveStore();
+      }
+      return store.months[activeMonth];
+    }
+
+    function saveStore() {
+      if (store.months[activeMonth]) store.months[activeMonth].updatedAt = new Date().toISOString();
+      const serialized = JSON.stringify(store);
+      try { localStorage.setItem(STORAGE_KEY_V2, serialized); } catch (e) {}
+      if (isNativeApp) {
+        try { window.AndroidBridge.saveData(serialized); } catch (e) {}
+      }
+      hasSavedAppData = true;
+      if (typeof el !== 'undefined' && el.historyCountBadge) {
+        el.historyCountBadge.textContent = Object.keys(store.months).length;
+        updateSyncLinks();
+        if (el.nativeImportBanner) {
+          el.nativeImportBanner.classList.add('hidden');
+        }
+      }
+    }
+
+    function parseWon(str) {
+      const n = parseInt(String(str || '').replace(/[^0-9]/g, ''), 10);
+      return Number.isNaN(n) ? 0 : Math.max(0, n);
+    }
+
+    function formatWon(num) { return Math.round(num).toLocaleString('ko-KR') + '원'; }
+    function formatInputNumber(num) { return num > 0 ? Math.round(num).toLocaleString('ko-KR') : ''; }
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function calcMonthMetrics(data) {
+      const salaryContribution = data.includeSalary ? (Number(data.salary) || 0) : 0;
+      const items = data.items || [];
+      const extraNet = items.reduce((acc, item) => {
+        if (!item.enabled || (item.type === 'expense' && item.paid) || (item.type === 'income' && item.appliedToBalance)) return acc;
+        return acc + (item.type === 'income' ? item.amount : -item.amount);
+      }, 0);
+      const totalIncome = ((data.includeSalary || data.salaryApplied) ? (Number(data.salary) || 0) : 0) + items.reduce((acc, item) => (!item.enabled || item.type !== 'income') ? acc : acc + item.amount, 0);
+      const totalExpense = items.reduce((acc, item) => (!item.enabled || item.type !== 'expense') ? acc : acc + item.amount, 0);
+      const projected = (Number(data.current) || 0) + salaryContribution + extraNet;
+      const target = Number(data.target) || 0;
+      const diff = projected - target;
+      const pct = target <= 0 ? (projected >= 0 ? 100 : 0) : Math.max(0, Math.min(100, Math.round((projected / target) * 100)));
+      return { projected, target, diff, pct, extraNet, totalIncome, totalExpense };
+    }
+
+    const el = {
+      dateSubtitle: document.getElementById('dateSubtitle'),
+      exportBridgeBanner: document.getElementById('exportBridgeBanner'),
+      exportBridgeContent: document.getElementById('exportBridgeContent'),
+      nativeImportBanner: document.getElementById('nativeImportBanner'),
+      nativeFetchWebBtn: document.getElementById('nativeFetchWebBtn'),
+      nativePasteOpenBtn: document.getElementById('nativePasteOpenBtn'),
+      nativeStartFreshBtn: document.getElementById('nativeStartFreshBtn'),
+      tabManageBtn: document.getElementById('tabManageBtn'),
+      tabHistoryBtn: document.getElementById('tabHistoryBtn'),
+      historyCountBadge: document.getElementById('historyCountBadge'),
+      manageView: document.getElementById('manageView'),
+      historyView: document.getElementById('historyView'),
+      prevMonthBtn: document.getElementById('prevMonthBtn'),
+      nextMonthBtn: document.getElementById('nextMonthBtn'),
+      activeMonthLabel: document.getElementById('activeMonthLabel'),
+      goTodayBtn: document.getElementById('goTodayBtn'),
+      dDayBadge: document.getElementById('dDayBadge'),
+      statusBadge: document.getElementById('statusBadge'),
+      statusLabel: document.getElementById('statusLabel'),
+      diffAmount: document.getElementById('diffAmount'),
+      progressText: document.getElementById('progressText'),
+      progressBar: document.getElementById('progressBar'),
+      projectedAmount: document.getElementById('projectedAmount'),
+      targetDisplay: document.getElementById('targetDisplay'),
+      totalIncomeDisplay: document.getElementById('totalIncomeDisplay'),
+      totalExpenseDisplay: document.getElementById('totalExpenseDisplay'),
+      dailyHint: document.getElementById('dailyHint'),
+      targetInput: document.getElementById('targetInput'),
+      currentInput: document.getElementById('currentInput'),
+      salaryInput: document.getElementById('salaryInput'),
+      salaryDayInput: document.getElementById('salaryDayInput'),
+      includeSalary: document.getElementById('includeSalary'),
+      extraNetSummary: document.getElementById('extraNetSummary'),
+      addItemForm: document.getElementById('addItemForm'),
+      typeExpenseBtn: document.getElementById('typeExpenseBtn'),
+      typeIncomeBtn: document.getElementById('typeIncomeBtn'),
+      itemName: document.getElementById('itemName'),
+      itemDay: document.getElementById('itemDay'),
+      itemAmount: document.getElementById('itemAmount'),
+      itemFixed: document.getElementById('itemFixed'),
+      itemFixedWrap: document.getElementById('itemFixedWrap'),
+      expenseStatusBar: document.getElementById('expenseStatusBar'),
+      unpaidSummary: document.getElementById('unpaidSummary'),
+      paidSummary: document.getElementById('paidSummary'),
+      itemsList: document.getElementById('itemsList'),
+      webAppActions: document.getElementById('webAppActions'),
+      pwaInstallBtn: document.getElementById('pwaInstallBtn'),
+      pwaInstallGuide: document.getElementById('pwaInstallGuide'),
+      apkDownloadLink: document.getElementById('apkDownloadLink'),
+      sendToApkBtn: document.getElementById('sendToApkBtn'),
+      nativeAppActions: document.getElementById('nativeAppActions'),
+      nativeReimportWebBtn: document.getElementById('nativeReimportWebBtn'),
+      copyBackupCodeBtn: document.getElementById('copyBackupCodeBtn'),
+      toggleRestoreBoxBtn: document.getElementById('toggleRestoreBoxBtn'),
+      downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+      uploadJsonInput: document.getElementById('uploadJsonInput'),
+      restoreBox: document.getElementById('restoreBox'),
+      restoreCodeInput: document.getElementById('restoreCodeInput'),
+      applyRestoreCodeBtn: document.getElementById('applyRestoreCodeBtn'),
+      syncStatusMsg: document.getElementById('syncStatusMsg'),
+      resetBtn: document.getElementById('resetBtn'),
+      jumpMonthInput: document.getElementById('jumpMonthInput'),
+      jumpMonthBtn: document.getElementById('jumpMonthBtn'),
+      historyList: document.getElementById('historyList')
+    };
+
+    function updateTabs() {
+      el.manageView.classList.toggle('hidden', activeTab !== 'manage');
+      el.historyView.classList.toggle('hidden', activeTab !== 'history');
+      el.tabManageBtn.classList.toggle('active', activeTab === 'manage');
+      el.tabHistoryBtn.classList.toggle('active', activeTab === 'history');
+      if (activeTab === 'history') renderHistory();
+    }
+
+    function updateDateInfo() {
+      const now = new Date();
+      const todayKey = getTodayMonthKey();
+      const [y, m] = activeMonth.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      el.activeMonthLabel.textContent = formatMonthLabel(activeMonth);
+      el.goTodayBtn.classList.toggle('hidden', activeMonth === todayKey);
+
+      if (activeMonth === todayKey) {
+        const d = now.getDate();
+        const daysLeft = Math.max(0, lastDay - d);
+        el.dateSubtitle.textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${d}일 기준 (말일: ${m}월 ${lastDay}일)`;
+        el.dDayBadge.textContent = daysLeft === 0 ? '오늘이 말일' : `말일까지 D-${daysLeft}`;
+        return { isCurrentMonth: true, daysLeft };
+      } else {
+        el.dateSubtitle.textContent = `${y}년 ${m}월 기록 (말일: ${m}월 ${lastDay}일)`;
+        el.dDayBadge.textContent = activeMonth < todayKey ? '지난 달 기록' : '예정 월 기록';
+        return { isCurrentMonth: false, daysLeft: 0 };
+      }
+    }
+
+    function updateTypeButtons() {
+      el.typeExpenseBtn.className = 'type-btn' + (newItemType === 'expense' ? ' active-expense' : '');
+      el.typeIncomeBtn.className = 'type-btn' + (newItemType === 'income' ? ' active-income' : '');
+      el.itemFixedWrap.classList.toggle('hidden', newItemType !== 'expense');
+      if (newItemType !== 'expense') el.itemFixed.checked = false;
+    }
+
+    function renderItems() {
+      const state = getState();
+      const expenses = (state.items || []).filter(i => i.type === 'expense' && i.enabled);
+      if (expenses.length > 0) {
+        const unpaidTotal = expenses.filter(i => !i.paid).reduce((s, i) => s + i.amount, 0);
+        const paidTotal = expenses.filter(i => i.paid).reduce((s, i) => s + i.amount, 0);
+        el.unpaidSummary.textContent = formatWon(unpaidTotal);
+        el.paidSummary.textContent = formatWon(paidTotal);
+        el.expenseStatusBar.classList.remove('hidden');
+      } else {
+        el.expenseStatusBar.classList.add('hidden');
+      }
+
+      if (state.items.length === 0) {
+        el.itemsList.innerHTML = '<div class="empty-state">등록된 추가 수입/지출이 없습니다.</div>';
+        return;
+      }
+      const sorted = [...state.items].sort((a, b) => (a.day || 99) - (b.day || 99));
+      el.itemsList.innerHTML = sorted.map(item => {
+        const isExpense = item.type === 'expense';
+        const isPaid = isExpense && !!item.paid;
+        const sign = isExpense ? '-' : '+';
+        const color = isExpense ? 'var(--error)' : 'var(--success)';
+        const dayHtml = editingDayId === item.id
+          ? `<input type="number" min="1" max="31" inputmode="numeric" class="day-edit-input tabular" data-day-input-id="${item.id}" value="${item.day || ''}" placeholder="일" aria-label="날짜 수정" />`
+          : `<button type="button" class="day-badge-btn tabular" data-edit-day-id="${item.id}" title="눌러서 날짜 수정">${item.day ? `${item.day}일` : '+날짜'}</button>`;
+        const amountHtml = editingAmountId === item.id
+          ? `<input type="text" inputmode="numeric" class="amount-edit-input tabular" data-amount-input-id="${item.id}" value="${item.amount}" aria-label="금액 수정" />`
+          : `<button type="button" class="item-amount-btn tabular" style="color:${color};" data-edit-amount-id="${item.id}" title="눌러서 금액 수정">${sign}${formatWon(item.amount)}</button>`;
+        const bottomRow = isExpense ? `
+          <div class="item-bottom">
+            <button type="button" class="paid-btn ${isPaid ? 'paid' : 'unpaid'}" data-paid-id="${item.id}">
+              ${isPaid ? '✓ 납부완료' : '미납'}
+            </button>
+            <label class="fixed-toggle ${item.fixed ? 'active' : ''}" title="고정지출 (다음 달 자동 반영)">
+              <input type="checkbox" data-fixed-id="${item.id}" ${item.fixed ? 'checked' : ''} />
+              <span>고정</span>
+            </label>
+          </div>
+        ` : '';
+        return `
+          <div class="item-row ${item.enabled ? '' : 'disabled'} ${isPaid ? 'paid' : ''}">
+            <div class="item-top">
+              <div class="item-left">
+                <label style="display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;">
+                  <input type="checkbox" data-toggle-id="${item.id}" ${item.enabled ? 'checked' : ''} />
+                  <span class="item-name">${escapeHtml(item.name)}</span>
+                </label>
+                ${dayHtml}
+              </div>
+              <div class="item-right">
+                ${amountHtml}
+                <button type="button" class="del-btn" data-delete-id="${item.id}" aria-label="삭제">✕</button>
+              </div>
+            </div>
+            ${bottomRow}
+          </div>
+        `;
+      }).join('');
+
+      if (editingAmountId) {
+        const input = el.itemsList.querySelector(`[data-amount-input-id="${editingAmountId}"]`);
+        if (input) { input.focus(); input.select(); }
+      } else if (editingDayId) {
+        const input = el.itemsList.querySelector(`[data-day-input-id="${editingDayId}"]`);
+        if (input) { input.focus(); input.select(); }
+      }
+    }
+
+    function renderSummary() {
+      const state = getState();
+      const { isCurrentMonth, daysLeft } = updateDateInfo();
+      const { projected, target, diff, pct, extraNet, totalIncome, totalExpense } = calcMonthMetrics(state);
+
+      el.projectedAmount.textContent = formatWon(projected);
+      el.targetDisplay.textContent = formatWon(target);
+      el.totalIncomeDisplay.textContent = (totalIncome > 0 ? '+' : '') + formatWon(totalIncome);
+      el.totalExpenseDisplay.textContent = (totalExpense > 0 ? '-' : '') + formatWon(totalExpense);
+
+      const sDay = Number(state.salaryDay) || 10;
+      const preCutoffDay = Math.max(1, sDay - 1);
+      let preExpenses = 0;
+      let preIncome = 0;
+      (state.items || []).forEach(item => {
+        if (!item.enabled || !item.day || item.day >= sDay || (item.type === 'expense' && item.paid) || (item.type === 'income' && item.appliedToBalance)) return;
+        if (item.type === 'expense') preExpenses += item.amount;
+        else preIncome += item.amount;
+      });
+      const preBalance = (Number(state.current) || 0) - preExpenses + preIncome;
+
+      const preTitle = document.getElementById('prePaydayTitle');
+      const preBadge = document.getElementById('prePaydayBadge');
+      const preDetail = document.getElementById('prePaydayDetail');
+      const preBal = document.getElementById('prePaydayBalance');
+
+      preTitle.textContent = `${sDay}일 전 남는 잔액`;
+      preDetail.textContent = preIncome > 0
+        ? `${preCutoffDay}일 이전 지출 -${formatWon(preExpenses)} · 수입 +${formatWon(preIncome)}`
+        : `${preCutoffDay}일 이전 지출 ${preExpenses > 0 ? '-' + formatWon(preExpenses) : '0원'}`;
+      preBal.textContent = formatWon(preBalance);
+
+      if (preBalance < 0) {
+        preBadge.textContent = '잔액 부족';
+        preBadge.style.background = 'var(--error-bg)';
+        preBadge.style.color = 'var(--error)';
+        preBal.style.color = 'var(--error)';
+      } else {
+        preBadge.textContent = '유지 가능';
+        preBadge.style.background = 'var(--success-bg)';
+        preBadge.style.color = 'var(--success)';
+        preBal.style.color = 'var(--success)';
+      }
+      el.extraNetSummary.textContent = (extraNet > 0 ? '+' : '') + formatWon(extraNet);
+      el.extraNetSummary.style.color = extraNet < 0 ? 'var(--error)' : extraNet > 0 ? 'var(--success)' : 'var(--muted)';
+      el.salaryInput.style.opacity = state.includeSalary ? '1' : '0.45';
+      el.progressText.textContent = `${pct}%`;
+      el.progressBar.style.width = `${pct}%`;
+
+      if (diff < 0) {
+        const shortfall = Math.abs(diff);
+        el.statusBadge.textContent = '부족';
+        el.statusBadge.style.background = 'var(--error-bg)';
+        el.statusBadge.style.color = 'var(--error)';
+        el.statusLabel.textContent = '말일 기준 부족한 금액';
+        el.diffAmount.textContent = formatWon(shortfall);
+        el.diffAmount.style.color = 'var(--error)';
+        el.progressBar.style.background = 'var(--error)';
+        if (isCurrentMonth && daysLeft > 0) {
+          el.dailyHint.textContent = `말일까지 남은 ${daysLeft}일 동안 하루 평균 약 ${formatWon(Math.ceil(shortfall / daysLeft))}을 더 확보하거나 절약해야 합니다.`;
+          el.dailyHint.classList.remove('hidden');
+        } else if (isCurrentMonth) {
+          el.dailyHint.textContent = `오늘 말일 목표까지 ${formatWon(shortfall)}이 부족합니다.`;
+          el.dailyHint.classList.remove('hidden');
+        } else {
+          el.dailyHint.classList.add('hidden');
+        }
+      } else {
+        el.statusBadge.textContent = '목표 달성';
+        el.statusBadge.style.background = 'var(--success-bg)';
+        el.statusBadge.style.color = 'var(--success)';
+        el.statusLabel.textContent = diff === 0 ? '말일 목표 금액과 딱 맞습니다' : '말일 기준 여유 금액';
+        el.diffAmount.textContent = diff === 0 ? '0원' : `+${formatWon(diff)}`;
+        el.diffAmount.style.color = 'var(--success)';
+        el.progressBar.style.background = 'var(--success)';
+        if (isCurrentMonth && daysLeft > 0 && diff > 0) {
+          el.dailyHint.textContent = `목표를 유지하면서 말일까지 하루 평균 약 ${formatWon(Math.floor(diff / daysLeft))}의 여유가 있습니다.`;
+          el.dailyHint.classList.remove('hidden');
+        } else {
+          el.dailyHint.classList.add('hidden');
+        }
+      }
+    }
+
+    function renderHistory() {
+      const keys = Object.keys(store.months).sort().reverse();
+      if (keys.length === 0) {
+        el.historyList.innerHTML = '<div class="empty-state">저장된 월별 기록이 없습니다.</div>';
+        return;
+      }
+      const todayKey = getTodayMonthKey();
+      el.historyList.innerHTML = keys.map(key => {
+        const data = store.months[key];
+        const { projected, target, diff, pct } = calcMonthMetrics(data);
+        const isShort = diff < 0;
+        const color = isShort ? 'var(--error)' : 'var(--success)';
+        const bg = isShort ? 'var(--error-bg)' : 'var(--success-bg)';
+        const diffText = isShort ? `-${formatWon(Math.abs(diff))}` : (diff === 0 ? '0원' : `+${formatWon(diff)}`);
+        const updatedText = data.updatedAt ? new Date(data.updatedAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' }) : '';
+        return `
+          <div class="history-card">
+            <div class="history-top">
+              <button type="button" class="history-title-btn" data-open-month="${key}">
+                <strong class="tabular" style="font-size:14px;">${formatMonthLabel(key)}</strong>
+                ${key === todayKey ? '<span class="day-badge" style="color:var(--primary);font-weight:700;">이번 달</span>' : ''}
+                <span class="badge" style="background:${bg};color:${color};font-size:11px;">${isShort ? '부족' : '달성'}</span>
+              </button>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" class="quick-btn" style="color:var(--fg);" data-open-month="${key}">보기</button>
+                <button type="button" class="del-btn" data-remove-month="${key}" aria-label="기록 삭제">✕</button>
+              </div>
+            </div>
+            <div class="history-grid">
+              <div><div style="color:var(--muted);">예상 잔액</div><strong class="tabular">${formatWon(projected)}</strong></div>
+              <div><div style="color:var(--muted);">유지 목표</div><strong class="tabular">${formatWon(target)}</strong></div>
+              <div><div style="color:var(--muted);">${isShort ? '부족 금액' : '여유 금액'}</div><strong class="tabular" style="color:${color};">${diffText}</strong></div>
+            </div>
+            <div class="history-bar-row">
+              <div class="history-bar-track"><div class="history-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+              <span class="tabular" style="font-size:11px;color:var(--muted);">${pct}%${updatedText ? ` · ${updatedText}` : ''}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncInputs() {
+      const state = getState();
+      el.targetInput.value = formatInputNumber(state.target);
+      el.currentInput.value = formatInputNumber(state.current);
+      el.salaryInput.value = formatInputNumber(state.salary);
+      el.salaryDayInput.value = state.salaryDay || 10;
+      el.includeSalary.checked = state.includeSalary;
+    }
+
+    function applyAutoSalaryIfDue() {
+      if (isNativeApp && !hasSavedAppData) return;
+      if (activeMonth !== getTodayMonthKey()) return;
+      const s = getState();
+      const sDay = Number(s.salaryDay) || 10;
+      const todayDay = new Date().getDate();
+      const salaryAmt = Number(s.salary) || 0;
+      if (todayDay > sDay && s.includeSalary && !s.salaryApplied && salaryAmt > 0) {
+        s.current = (Number(s.current) || 0) + salaryAmt;
+        s.includeSalary = false;
+        s.salaryApplied = true;
+        saveStore();
+      }
+    }
+
+    function openMonth(monthKey) {
+      activeMonth = monthKey;
+      activeTab = 'manage';
+      applyAutoSalaryIfDue();
+      syncInputs();
+      renderItems();
+      renderSummary();
+      updateTabs();
+    }
+
+    function bindCurrency(input, key) {
+      input.addEventListener('focus', () => {
+        const s = getState();
+        input.value = s[key] > 0 ? String(s[key]) : '';
+      });
+      input.addEventListener('input', () => {
+        getState()[key] = parseWon(input.value);
+        saveStore();
+        renderSummary();
+      });
+      input.addEventListener('blur', () => {
+        input.value = formatInputNumber(getState()[key]);
+      });
+    }
+
+    bindCurrency(el.targetInput, 'target');
+    bindCurrency(el.currentInput, 'current');
+    bindCurrency(el.salaryInput, 'salary');
+
+    el.salaryDayInput.addEventListener('input', () => {
+      const d = parseInt(el.salaryDayInput.value, 10);
+      if (!Number.isNaN(d) && d >= 1 && d <= 31) { getState().salaryDay = d; saveStore(); renderSummary(); }
+    });
+
+    el.itemAmount.addEventListener('focus', () => {
+      const v = parseWon(el.itemAmount.value);
+      el.itemAmount.value = v > 0 ? String(v) : '';
+    });
+    el.itemAmount.addEventListener('blur', () => {
+      el.itemAmount.value = formatInputNumber(parseWon(el.itemAmount.value));
+    });
+
+    el.includeSalary.addEventListener('change', () => {
+      getState().includeSalary = el.includeSalary.checked;
+      saveStore();
+      renderSummary();
+    });
+
+    document.querySelectorAll('[data-quick]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = getState();
+        const key = btn.dataset.quick;
+        s[key] = Math.max(0, (s[key] || 0) + Number(btn.dataset.delta));
+        syncInputs();
+        saveStore();
+        renderSummary();
+      });
+    });
+
+    document.querySelectorAll('[data-clear]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        getState()[btn.dataset.clear] = 0;
+        syncInputs();
+        saveStore();
+        renderSummary();
+      });
+    });
+
+    el.typeExpenseBtn.addEventListener('click', () => { newItemType = 'expense'; updateTypeButtons(); });
+    el.typeIncomeBtn.addEventListener('click', () => { newItemType = 'income'; updateTypeButtons(); });
+
+    el.addItemForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = el.itemName.value.trim();
+      const amount = parseWon(el.itemAmount.value);
+      const dayVal = parseInt(el.itemDay.value, 10);
+      const day = (!Number.isNaN(dayVal) && dayVal >= 1 && dayVal <= 31) ? dayVal : null;
+      if (!name || amount <= 0) return;
+      const s = getState();
+      const isFixed = newItemType === 'expense' && el.itemFixed.checked;
+      const newId = 'i-' + Date.now() + Math.random().toString(36).slice(2, 5);
+      const newItem = {
+        id: newId,
+        type: newItemType,
+        name,
+        day,
+        amount,
+        enabled: true,
+        fixed: isFixed,
+        paid: newItemType === 'expense',
+        appliedToBalance: newItemType === 'income',
+        ...(isFixed ? { fixedKey: newId } : {})
+      };
+      s.items.push(newItem);
+      s.current = newItemType === 'income'
+        ? (Number(s.current) || 0) + amount
+        : Math.max(0, (Number(s.current) || 0) - amount);
+      syncInputs();
+      if (isFixed) syncFixedExpenseToNextMonth(newItem);
+      el.itemName.value = ''; el.itemDay.value = ''; el.itemAmount.value = ''; el.itemFixed.checked = false;
+      saveStore(); renderItems(); renderSummary();
+    });
+
+    el.itemsList.addEventListener('change', (e) => {
+      const toggleId = e.target.dataset.toggleId;
+      if (toggleId) {
+        const item = getState().items.find(i => i.id === toggleId);
+        if (item) { item.enabled = e.target.checked; saveStore(); renderItems(); renderSummary(); }
+        return;
+      }
+      const fixedId = e.target.dataset.fixedId;
+      if (fixedId) {
+        const item = getState().items.find(i => i.id === fixedId);
+        if (item && item.type === 'expense') {
+          item.fixed = e.target.checked;
+          if (item.fixed && !item.fixedKey) item.fixedKey = item.id;
+          syncFixedExpenseToNextMonth(item);
+          saveStore(); renderItems();
+        }
+      }
+    });
+
+    function commitAmountEdit(input) {
+      const id = input.dataset.amountInputId;
+      if (!id) return;
+      const newAmount = parseWon(input.value);
+      const s = getState();
+      const item = s.items.find(i => i.id === id);
+      editingAmountId = null;
+      if (item && newAmount > 0) {
+        const diff = newAmount - item.amount;
+        item.amount = newAmount;
+        if (item.enabled && diff !== 0) {
+          if (item.type === 'expense' && item.paid) {
+            s.current = Math.max(0, (Number(s.current) || 0) - diff);
+            syncInputs();
+          } else if (item.type === 'income' && item.appliedToBalance) {
+            s.current = Math.max(0, (Number(s.current) || 0) + diff);
+            syncInputs();
+          }
+        }
+        saveStore();
+      }
+      renderItems();
+      renderSummary();
+    }
+
+    function commitDayEdit(input) {
+      const id = input.dataset.dayInputId;
+      if (!id) return;
+      const raw = String(input.value || '').trim();
+      const item = getState().items.find(i => i.id === id);
+      editingDayId = null;
+      if (item) {
+        if (raw === '') {
+          item.day = null;
+          saveStore();
+        } else {
+          const d = parseInt(raw, 10);
+          if (!Number.isNaN(d) && d >= 1 && d <= 31) {
+            item.day = d;
+            saveStore();
+          }
+        }
+      }
+      renderItems();
+      renderSummary();
+    }
+
+    el.itemsList.addEventListener('click', (e) => {
+      const paidBtn = e.target.closest('[data-paid-id]');
+      if (paidBtn) {
+        const s = getState();
+        const item = s.items.find(i => i.id === paidBtn.dataset.paidId);
+        if (item && item.type === 'expense') {
+          item.paid = !item.paid;
+          if (item.enabled) {
+            s.current = item.paid
+              ? Math.max(0, (Number(s.current) || 0) - item.amount)
+              : (Number(s.current) || 0) + item.amount;
+            syncInputs();
+          }
+          saveStore(); renderItems(); renderSummary();
+        }
+        return;
+      }
+      const editDayBtn = e.target.closest('[data-edit-day-id]');
+      if (editDayBtn) {
+        editingAmountId = null;
+        editingDayId = editDayBtn.dataset.editDayId;
+        renderItems();
+        return;
+      }
+      const editBtn = e.target.closest('[data-edit-amount-id]');
+      if (editBtn) {
+        editingDayId = null;
+        editingAmountId = editBtn.dataset.editAmountId;
+        renderItems();
+        return;
+      }
+      const btn = e.target.closest('[data-delete-id]');
+      if (!btn) return;
+      const s = getState();
+      const target = s.items.find(i => i.id === btn.dataset.deleteId);
+      if (target && target.enabled) {
+        if (target.type === 'expense' && target.paid) {
+          s.current = (Number(s.current) || 0) + target.amount;
+          syncInputs();
+        } else if (target.type === 'income' && target.appliedToBalance) {
+          s.current = Math.max(0, (Number(s.current) || 0) - target.amount);
+          syncInputs();
+        }
+      }
+      s.items = s.items.filter(i => i.id !== btn.dataset.deleteId);
+      if (editingAmountId === btn.dataset.deleteId) editingAmountId = null;
+      if (editingDayId === btn.dataset.deleteId) editingDayId = null;
+      saveStore(); renderItems(); renderSummary();
+    });
+
+    el.itemsList.addEventListener('keydown', (e) => {
+      const amountInput = e.target.closest('[data-amount-input-id]');
+      if (amountInput) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitAmountEdit(amountInput);
+        } else if (e.key === 'Escape') {
+          editingAmountId = null;
+          renderItems();
+        }
+        return;
+      }
+      const dayInput = e.target.closest('[data-day-input-id]');
+      if (dayInput) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitDayEdit(dayInput);
+        } else if (e.key === 'Escape') {
+          editingDayId = null;
+          renderItems();
+        }
+      }
+    });
+
+    el.itemsList.addEventListener('focusout', (e) => {
+      const amountInput = e.target.closest('[data-amount-input-id]');
+      if (amountInput && editingAmountId === amountInput.dataset.amountInputId) {
+        commitAmountEdit(amountInput);
+        return;
+      }
+      const dayInput = e.target.closest('[data-day-input-id]');
+      if (dayInput && editingDayId === dayInput.dataset.dayInputId) {
+        commitDayEdit(dayInput);
+      }
+    });
+
+    el.prevMonthBtn.addEventListener('click', () => openMonth(shiftMonthKey(activeMonth, -1)));
+    el.nextMonthBtn.addEventListener('click', () => openMonth(shiftMonthKey(activeMonth, 1)));
+    el.goTodayBtn.addEventListener('click', () => openMonth(getTodayMonthKey()));
+    el.tabManageBtn.addEventListener('click', () => { activeTab = 'manage'; updateTabs(); });
+    el.tabHistoryBtn.addEventListener('click', () => { activeTab = 'history'; updateTabs(); });
+
+    el.jumpMonthInput.value = activeMonth;
+    el.jumpMonthBtn.addEventListener('click', () => { if (el.jumpMonthInput.value) openMonth(el.jumpMonthInput.value); });
+
+    el.historyList.addEventListener('click', (e) => {
+      const openBtn = e.target.closest('[data-open-month]');
+      if (openBtn) { openMonth(openBtn.dataset.openMonth); return; }
+      const delBtn = e.target.closest('[data-remove-month]');
+      if (delBtn) {
+        const key = delBtn.dataset.removeMonth;
+        if (!confirm(`${formatMonthLabel(key)} 기록을 삭제할까요?`)) return;
+        delete store.months[key];
+        if (activeMonth === key) activeMonth = getTodayMonthKey();
+        saveStore(); renderHistory(); syncInputs(); renderItems(); renderSummary();
+      }
+    });
+
+    el.resetBtn.addEventListener('click', () => {
+      if (!confirm(`${formatMonthLabel(activeMonth)}의 입력값과 항목을 초기화할까요?`)) return;
+      store.months[activeMonth] = { target: 0, current: 0, salary: 0, salaryDay: 10, includeSalary: true, items: [], updatedAt: new Date().toISOString() };
+      syncInputs(); saveStore(); renderItems(); renderSummary();
+    });
+
+    function showSyncStatus(msg, isError) {
+      if (!el.syncStatusMsg) return;
+      el.syncStatusMsg.textContent = msg;
+      el.syncStatusMsg.style.color = isError ? 'var(--error)' : 'var(--success)';
+      el.syncStatusMsg.classList.remove('hidden');
+    }
+
+    async function copyText(text) {
+      if (isNativeApp && typeof window.AndroidBridge.copyToClipboard === 'function') {
+        window.AndroidBridge.copyToClipboard(text);
+        return true;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function buildApkImportHref(storeObj) {
+      const encoded = encodeStoreBase64Url(storeObj);
+      if (/Android/i.test(navigator.userAgent)) {
+        return `intent://import?data=${encoded}#Intent;scheme=balancemanager;package=com.eisystem.balancemanager;end`;
+      }
+      return `balancemanager://import?data=${encoded}`;
+    }
+
+    function updateSyncLinks() {
+      if (!isNativeApp && el.sendToApkBtn) {
+        el.sendToApkBtn.href = buildApkImportHref(store);
+      }
+    }
+
+    function renderSyncUI() {
+      el.webAppActions.classList.toggle('hidden', isNativeApp);
+      el.nativeAppActions.classList.toggle('hidden', !isNativeApp);
+      el.downloadJsonBtn.classList.toggle('hidden', isNativeApp);
+      el.nativeImportBanner.classList.toggle('hidden', !(isNativeApp && !hasSavedAppData && !importBannerDismissed));
+      updateSyncLinks();
+    }
+
+    function applyImportedStore(parsed, sourceLabel) {
+      ensureCurrentMonthExists(parsed);
+      store = parsed;
+      activeMonth = getTodayMonthKey();
+      hasSavedAppData = true;
+      importBannerDismissed = true;
+      saveStore();
+      applyAutoSalaryIfDue();
+      syncInputs();
+      renderItems();
+      renderSummary();
+      updateTabs();
+      renderSyncUI();
+      el.restoreBox.classList.add('hidden');
+      el.restoreCodeInput.value = '';
+      const count = Object.keys(store.months).length;
+      showSyncStatus(`${sourceLabel} (${count}개월 기록 복원 완료)`, false);
+    }
+
+    function openWebExportBridge() {
+      const url = 'https://eisystem201.github.io/month-end-balance-manager/?export_to_app=1';
+      if (isNativeApp && typeof window.AndroidBridge.openExternalBrowser === 'function') {
+        window.AndroidBridge.openExternalBrowser(url);
+      } else {
+        window.open(url, '_blank');
+      }
+    }
+
+    function initExportBridge() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('export_to_app') !== '1' || isNativeApp) return;
+      el.exportBridgeBanner.classList.remove('hidden');
+      if (hadExistingWebData) {
+        const monthKeys = Object.keys(store.months).sort().reverse();
+        const curKey = store.months[getTodayMonthKey()] ? getTodayMonthKey() : monthKeys[0];
+        const curData = store.months[curKey] || {};
+        const encoded = encodeStoreBase64Url(store);
+        const intentHref = buildApkImportHref(store);
+        const schemeHref = `balancemanager://import?data=${encoded}`;
+        el.exportBridgeContent.innerHTML = `
+          <div>
+            <h2>기존 웹 데이터를 앱으로 보내기</h2>
+            <p class="subtitle">저장된 ${monthKeys.length}개월 기록 (${formatMonthLabel(curKey)} 현재 잔액 ${formatWon(curData.current || 0)})을 찾았습니다.</p>
+          </div>
+          <a id="exportIntentLink" class="btn-block" href="${intentHref}">📲 앱으로 기존 데이터 바로 전송하기</a>
+          <a id="exportSchemeLink" class="btn-sync-outline" href="${schemeHref}">앱이 열리지 않으면 여기를 터치 (직접 열기)</a>
+          <button type="button" id="exportCopyCodeBtn" class="btn-sync-outline">📋 백업 코드 복사하기</button>
+          <p id="exportBridgeMsg" class="small-hint hidden"></p>
+        `;
+        const copyBtn = document.getElementById('exportCopyCodeBtn');
+        const msgEl = document.getElementById('exportBridgeMsg');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', async () => {
+            const ok = await copyText(encoded);
+            if (msgEl) {
+              msgEl.textContent = ok ? '백업 코드를 복사했습니다! 앱에서 "백업 코드 붙여넣기"에 붙여넣으세요.' : '복사에 실패했습니다. 아래 백업 코드 복사 버튼을 이용해주세요.';
+              msgEl.style.color = ok ? 'var(--success)' : 'var(--error)';
+              msgEl.classList.remove('hidden');
+            }
+          });
+        }
+      } else {
+        el.exportBridgeContent.innerHTML = `
+          <div>
+            <h2>이 브라우저에는 저장된 데이터가 없습니다</h2>
+            <p class="subtitle">기존에 입력하시던 브라우저(예: 카카오톡, 네이버 앱, 크롬, 사파리 등)에서 <strong>https://eisystem201.github.io/month-end-balance-manager/</strong> 를 열어 아래 <strong>"설치한 APK 앱으로 현재 데이터 보내기"</strong> 또는 <strong>"백업 코드 복사"</strong>를 눌러주세요.</p>
+          </div>
+        `;
+      }
+    }
+
+    el.nativeFetchWebBtn.addEventListener('click', openWebExportBridge);
+    el.nativeReimportWebBtn.addEventListener('click', openWebExportBridge);
+    el.nativePasteOpenBtn.addEventListener('click', () => {
+      el.restoreBox.classList.remove('hidden');
+      el.restoreCodeInput.focus();
+      el.restoreBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    el.nativeStartFreshBtn.addEventListener('click', () => {
+      importBannerDismissed = true;
+      saveStore();
+      renderSyncUI();
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    el.pwaInstallBtn.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          showSyncStatus('홈 화면에 앱 설치가 시작되었습니다. 기존 데이터는 그대로 유지됩니다.', false);
+          return;
+        }
+      }
+      el.pwaInstallGuide.classList.toggle('hidden');
+    });
+
+    el.copyBackupCodeBtn.addEventListener('click', async () => {
+      const code = encodeStoreBase64Url(store);
+      const ok = await copyText(code);
+      if (ok) {
+        showSyncStatus('백업 코드가 클립보드에 복사되었습니다. 새 앱의 "백업 코드 복원"에 붙여넣으세요.', false);
+      } else {
+        el.restoreBox.classList.remove('hidden');
+        el.restoreCodeInput.value = code;
+        el.restoreCodeInput.select();
+        showSyncStatus('복사 버튼을 지원하지 않는 환경입니다. 입력창의 코드를 직접 전체 선택해 복사해주세요.', true);
+      }
+    });
+
+    el.toggleRestoreBoxBtn.addEventListener('click', () => {
+      el.restoreBox.classList.toggle('hidden');
+      if (!el.restoreBox.classList.contains('hidden')) {
+        el.restoreCodeInput.focus();
+      }
+    });
+
+    el.applyRestoreCodeBtn.addEventListener('click', () => {
+      try {
+        const parsed = decodeStoreInput(el.restoreCodeInput.value);
+        applyImportedStore(parsed, '백업 코드에서 데이터를 불러왔습니다.');
+      } catch (err) {
+        showSyncStatus(err && err.message ? err.message : '올바른 백업 코드가 아닙니다.', true);
+      }
+    });
+
+    el.downloadJsonBtn.addEventListener('click', () => {
+      const json = JSON.stringify(store, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      a.href = url;
+      a.download = `말일잔액관리기_백업_${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showSyncStatus('백업 JSON 파일을 저장했습니다.', false);
+    });
+
+    el.uploadJsonInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = decodeStoreInput(String(reader.result || ''));
+          applyImportedStore(parsed, '파일에서 데이터를 복원했습니다.');
+        } catch (err) {
+          showSyncStatus(err && err.message ? err.message : '파일을 읽을 수 없습니다.', true);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      el.uploadJsonInput.value = '';
+    });
+
+    window.reloadFromNativeBridge = function() {
+      store = loadStore();
+      activeMonth = store.months[getTodayMonthKey()] ? getTodayMonthKey() : Object.keys(store.months).sort().reverse()[0];
+      applyAutoSalaryIfDue();
+      syncInputs();
+      renderItems();
+      renderSummary();
+      updateTabs();
+      renderSyncUI();
+      showSyncStatus('기존 데이터를 성공적으로 불러왔습니다.', false);
+    };
+
+    window.handleAppBackButton = function() {
+      if (editingAmountId || editingDayId) {
+        editingAmountId = null;
+        editingDayId = null;
+        renderItems();
+        return true;
+      }
+      if (el.restoreBox && !el.restoreBox.classList.contains('hidden')) {
+        el.restoreBox.classList.add('hidden');
+        return true;
+      }
+      if (activeTab === 'history') {
+        activeTab = 'manage';
+        updateTabs();
+        return true;
+      }
+      return false;
+    };
+
+    if (!isNativeApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    el.historyCountBadge.textContent = Object.keys(store.months).length;
+    applyAutoSalaryIfDue();
+    syncInputs();
+    updateTypeButtons();
+    renderItems();
+    renderSummary();
+    updateTabs();
+    renderSyncUI();
+    initExportBridge();
+  </script>
+</body>
+</html>

@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-title" content="말일 잔액 관리" />
   <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <title>말일 잔액 관리기</title>
   <style>
     :root {
@@ -204,6 +206,30 @@
     .history-bar-track { flex: 1; height: 6px; border-radius: 999px; background: var(--content); overflow: hidden; }
     .history-bar-fill { height: 100%; border-radius: 999px; }
 
+    .bridge-card { border-color: var(--primary) !important; background: var(--card); }
+    .action-stack { display: flex; flex-direction: column; gap: 8px; }
+    .btn-block {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: none;
+      background: var(--primary); color: var(--primary-fg); font-size: 13px; font-weight: 700;
+      cursor: pointer; text-decoration: none; text-align: center;
+    }
+    .btn-block:active { transform: scale(0.98); }
+    .btn-sync-outline {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--content); color: var(--fg); font-size: 12px; font-weight: 600;
+      cursor: pointer; text-decoration: none; text-align: center;
+    }
+    .btn-sync-outline:active { transform: scale(0.97); }
+    .sync-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .backup-textarea {
+      width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      border-radius: 10px; padding: 10px 12px; font-size: 12px; font-family: monospace;
+      resize: vertical; outline: none;
+    }
+    .backup-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
+
     footer { text-align: center; font-size: 12px; color: var(--muted); padding-top: 4px; }
   </style>
 </head>
@@ -217,6 +243,10 @@
       <button id="resetBtn" type="button" class="btn-outline">이 달 초기화</button>
     </header>
 
+    <section id="exportBridgeBanner" class="card bridge-card hidden">
+      <div id="exportBridgeContent" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+
     <div class="tabs">
       <button type="button" id="tabManageBtn" class="tab-btn active">잔액 관리</button>
       <button type="button" id="tabHistoryBtn" class="tab-btn">
@@ -227,6 +257,20 @@
 
     <!-- MANAGE VIEW -->
     <div id="manageView" style="display:flex;flex-direction:column;gap:14px;">
+      <section id="nativeImportBanner" class="card bridge-card hidden">
+        <div>
+          <h2>기존 웹 데이터 불러오기</h2>
+          <p class="subtitle">기존 웹 브라우저에서 입력하던 내역이 있다면 1번의 터치로 초기화 없이 그대로 가져옵니다.</p>
+        </div>
+        <div class="action-stack">
+          <button type="button" id="nativeFetchWebBtn" class="btn-block">🌐 기존 웹 데이터 바로 불러오기</button>
+          <div class="sync-grid">
+            <button type="button" id="nativePasteOpenBtn" class="btn-sync-outline">📋 백업 코드 붙여넣기</button>
+            <button type="button" id="nativeStartFreshBtn" class="btn-sync-outline">새로 시작하기</button>
+          </div>
+        </div>
+      </section>
+
       <div class="month-bar">
         <button type="button" id="prevMonthBtn" class="month-nav-btn" aria-label="이전 달">◀</button>
         <div class="month-center">
@@ -384,6 +428,46 @@
 
         <div id="itemsList" class="items-list"></div>
       </section>
+
+      <section class="card" id="appSyncCard">
+        <div>
+          <h2>앱 설치 및 데이터 백업</h2>
+          <p class="subtitle">기존 입력값을 초기화 없이 보호하고 앱으로 연동합니다</p>
+        </div>
+
+        <div id="webAppActions" class="action-stack">
+          <button type="button" id="pwaInstallBtn" class="btn-block">📲 홈 화면에 앱으로 설치 (기존 데이터 자동 유지)</button>
+          <div id="pwaInstallGuide" class="hint-box hidden">
+            <strong>홈 화면 앱 설치 방법</strong><br />
+            • <strong>아이폰(Safari)</strong>: 하단 <strong>공유(□↑)</strong> 버튼 → <strong>홈 화면에 추가</strong><br />
+            • <strong>안드로이드(Chrome/삼성 인터넷)</strong>: 우측 상단 <strong>메뉴(⋮)</strong> → <strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong><br />
+            설치 시 현재 입력하신 모든 데이터가 초기화 없이 그대로 이어집니다.
+          </div>
+          <a id="apkDownloadLink" class="btn-sync-outline" href="https://github.com/eisystem201/month-end-balance-manager/releases/latest/download/month-end-balance-manager.apk" target="_blank" rel="noopener">📦 안드로이드 앱(APK) 다운로드</a>
+          <a id="sendToApkBtn" class="btn-sync-outline" href="#">📤 설치한 APK 앱으로 현재 데이터 보내기</a>
+        </div>
+
+        <div id="nativeAppActions" class="action-stack hidden">
+          <button type="button" id="nativeReimportWebBtn" class="btn-block">🌐 기존 웹에서 입력한 데이터 불러오기</button>
+        </div>
+
+        <div class="sync-grid">
+          <button type="button" id="copyBackupCodeBtn" class="btn-sync-outline">📋 백업 코드 복사</button>
+          <button type="button" id="toggleRestoreBoxBtn" class="btn-sync-outline">📥 백업 코드 복원</button>
+          <button type="button" id="downloadJsonBtn" class="btn-sync-outline">💾 파일 저장</button>
+          <label id="uploadJsonLabel" class="btn-sync-outline">
+            <span>📂 파일 복원</span>
+            <input id="uploadJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <div id="restoreBox" class="action-stack hidden">
+          <textarea id="restoreCodeInput" class="backup-textarea" rows="3" placeholder="복사한 백업 코드 또는 JSON 내용을 여기에 붙여넣으세요"></textarea>
+          <button type="button" id="applyRestoreCodeBtn" class="btn-block">복원 적용하기</button>
+        </div>
+
+        <p id="syncStatusMsg" class="small-hint hidden"></p>
+      </section>
     </div>
 
     <!-- HISTORY VIEW -->
@@ -492,17 +576,84 @@
       }
     }
 
+    const isNativeApp = typeof window.AndroidBridge !== 'undefined';
+    const hadExistingWebData = !isNativeApp && Boolean(localStorage.getItem(STORAGE_KEY_V2) || localStorage.getItem(LEGACY_KEY_V1));
+    let hasSavedAppData = hadExistingWebData;
+    let importBannerDismissed = false;
+    let deferredInstallPrompt = null;
+
+    function encodeStoreBase64Url(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeStoreInput(rawText) {
+      const trimmed = String(rawText || '').trim();
+      if (!trimmed) throw new Error('빈 입력입니다.');
+      let jsonStr = trimmed;
+      if (!trimmed.startsWith('{')) {
+        let b64 = trimmed.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4 !== 0) b64 += '=';
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        jsonStr = new TextDecoder('utf-8').decode(bytes);
+      }
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed.months !== 'object' || Array.isArray(parsed.months) || Object.keys(parsed.months).length === 0) {
+        throw new Error('올바른 잔액 관리 백업 데이터가 아닙니다.');
+      }
+      return parsed;
+    }
+
+    function ensureCurrentMonthExists(parsed) {
+      const todayKey = getTodayMonthKey();
+      if (!parsed.months[todayKey]) {
+        const latestKey = Object.keys(parsed.months).sort().reverse()[0];
+        parsed.months[todayKey] = latestKey ? cloneForNewMonth(parsed.months[latestKey]) : createDefaultMonthData();
+      }
+      return parsed;
+    }
+
     function loadStore() {
       const todayKey = getTodayMonthKey();
       try {
+        if (isNativeApp) {
+          const nativeRaw = window.AndroidBridge.loadData();
+          if (nativeRaw && nativeRaw.trim()) {
+            const parsed = JSON.parse(nativeRaw);
+            if (parsed && typeof parsed.months === 'object' && Object.keys(parsed.months).length > 0) {
+              hasSavedAppData = true;
+              ensureCurrentMonthExists(parsed);
+              try { localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(parsed)); } catch (e) {}
+              return parsed;
+            }
+          }
+          const webViewRaw = localStorage.getItem(STORAGE_KEY_V2);
+          if (webViewRaw) {
+            const parsed = JSON.parse(webViewRaw);
+            if (parsed && typeof parsed.months === 'object' && Object.keys(parsed.months).length > 0) {
+              hasSavedAppData = true;
+              ensureCurrentMonthExists(parsed);
+              try { window.AndroidBridge.saveData(JSON.stringify(parsed)); } catch (e) {}
+              return parsed;
+            }
+          }
+          hasSavedAppData = false;
+          return { months: { [todayKey]: createDefaultMonthData() } };
+        }
+
         const raw = localStorage.getItem(STORAGE_KEY_V2);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed.months === 'object') {
-            if (!parsed.months[todayKey]) {
-              const latestKey = Object.keys(parsed.months).sort().reverse()[0];
-              parsed.months[todayKey] = latestKey ? cloneForNewMonth(parsed.months[latestKey]) : createDefaultMonthData();
-            }
+            ensureCurrentMonthExists(parsed);
             return parsed;
           }
         }
@@ -548,8 +699,19 @@
 
     function saveStore() {
       if (store.months[activeMonth]) store.months[activeMonth].updatedAt = new Date().toISOString();
-      try { localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(store)); } catch (e) {}
-      el.historyCountBadge.textContent = Object.keys(store.months).length;
+      const serialized = JSON.stringify(store);
+      try { localStorage.setItem(STORAGE_KEY_V2, serialized); } catch (e) {}
+      if (isNativeApp) {
+        try { window.AndroidBridge.saveData(serialized); } catch (e) {}
+      }
+      hasSavedAppData = true;
+      if (typeof el !== 'undefined' && el.historyCountBadge) {
+        el.historyCountBadge.textContent = Object.keys(store.months).length;
+        updateSyncLinks();
+        if (el.nativeImportBanner) {
+          el.nativeImportBanner.classList.add('hidden');
+        }
+      }
     }
 
     function parseWon(str) {
@@ -581,6 +743,12 @@
 
     const el = {
       dateSubtitle: document.getElementById('dateSubtitle'),
+      exportBridgeBanner: document.getElementById('exportBridgeBanner'),
+      exportBridgeContent: document.getElementById('exportBridgeContent'),
+      nativeImportBanner: document.getElementById('nativeImportBanner'),
+      nativeFetchWebBtn: document.getElementById('nativeFetchWebBtn'),
+      nativePasteOpenBtn: document.getElementById('nativePasteOpenBtn'),
+      nativeStartFreshBtn: document.getElementById('nativeStartFreshBtn'),
       tabManageBtn: document.getElementById('tabManageBtn'),
       tabHistoryBtn: document.getElementById('tabHistoryBtn'),
       historyCountBadge: document.getElementById('historyCountBadge'),
@@ -619,6 +787,21 @@
       unpaidSummary: document.getElementById('unpaidSummary'),
       paidSummary: document.getElementById('paidSummary'),
       itemsList: document.getElementById('itemsList'),
+      webAppActions: document.getElementById('webAppActions'),
+      pwaInstallBtn: document.getElementById('pwaInstallBtn'),
+      pwaInstallGuide: document.getElementById('pwaInstallGuide'),
+      apkDownloadLink: document.getElementById('apkDownloadLink'),
+      sendToApkBtn: document.getElementById('sendToApkBtn'),
+      nativeAppActions: document.getElementById('nativeAppActions'),
+      nativeReimportWebBtn: document.getElementById('nativeReimportWebBtn'),
+      copyBackupCodeBtn: document.getElementById('copyBackupCodeBtn'),
+      toggleRestoreBoxBtn: document.getElementById('toggleRestoreBoxBtn'),
+      downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+      uploadJsonInput: document.getElementById('uploadJsonInput'),
+      restoreBox: document.getElementById('restoreBox'),
+      restoreCodeInput: document.getElementById('restoreCodeInput'),
+      applyRestoreCodeBtn: document.getElementById('applyRestoreCodeBtn'),
+      syncStatusMsg: document.getElementById('syncStatusMsg'),
       resetBtn: document.getElementById('resetBtn'),
       jumpMonthInput: document.getElementById('jumpMonthInput'),
       jumpMonthBtn: document.getElementById('jumpMonthBtn'),
@@ -866,6 +1049,7 @@
     }
 
     function applyAutoSalaryIfDue() {
+      if (isNativeApp && !hasSavedAppData) return;
       if (activeMonth !== getTodayMonthKey()) return;
       const s = getState();
       const sDay = Number(s.salaryDay) || 10;
@@ -1162,6 +1346,259 @@
       syncInputs(); saveStore(); renderItems(); renderSummary();
     });
 
+    function showSyncStatus(msg, isError) {
+      if (!el.syncStatusMsg) return;
+      el.syncStatusMsg.textContent = msg;
+      el.syncStatusMsg.style.color = isError ? 'var(--error)' : 'var(--success)';
+      el.syncStatusMsg.classList.remove('hidden');
+    }
+
+    async function copyText(text) {
+      if (isNativeApp && typeof window.AndroidBridge.copyToClipboard === 'function') {
+        window.AndroidBridge.copyToClipboard(text);
+        return true;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function buildApkImportHref(storeObj) {
+      const encoded = encodeStoreBase64Url(storeObj);
+      if (/Android/i.test(navigator.userAgent)) {
+        return `intent://import?data=${encoded}#Intent;scheme=balancemanager;package=com.eisystem.balancemanager;end`;
+      }
+      return `balancemanager://import?data=${encoded}`;
+    }
+
+    function updateSyncLinks() {
+      if (!isNativeApp && el.sendToApkBtn) {
+        el.sendToApkBtn.href = buildApkImportHref(store);
+      }
+    }
+
+    function renderSyncUI() {
+      el.webAppActions.classList.toggle('hidden', isNativeApp);
+      el.nativeAppActions.classList.toggle('hidden', !isNativeApp);
+      el.downloadJsonBtn.classList.toggle('hidden', isNativeApp);
+      el.nativeImportBanner.classList.toggle('hidden', !(isNativeApp && !hasSavedAppData && !importBannerDismissed));
+      updateSyncLinks();
+    }
+
+    function applyImportedStore(parsed, sourceLabel) {
+      ensureCurrentMonthExists(parsed);
+      store = parsed;
+      activeMonth = getTodayMonthKey();
+      hasSavedAppData = true;
+      importBannerDismissed = true;
+      saveStore();
+      applyAutoSalaryIfDue();
+      syncInputs();
+      renderItems();
+      renderSummary();
+      updateTabs();
+      renderSyncUI();
+      el.restoreBox.classList.add('hidden');
+      el.restoreCodeInput.value = '';
+      const count = Object.keys(store.months).length;
+      showSyncStatus(`${sourceLabel} (${count}개월 기록 복원 완료)`, false);
+    }
+
+    function openWebExportBridge() {
+      const url = 'https://eisystem201.github.io/month-end-balance-manager/?export_to_app=1';
+      if (isNativeApp && typeof window.AndroidBridge.openExternalBrowser === 'function') {
+        window.AndroidBridge.openExternalBrowser(url);
+      } else {
+        window.open(url, '_blank');
+      }
+    }
+
+    function initExportBridge() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('export_to_app') !== '1' || isNativeApp) return;
+      el.exportBridgeBanner.classList.remove('hidden');
+      if (hadExistingWebData) {
+        const monthKeys = Object.keys(store.months).sort().reverse();
+        const curKey = store.months[getTodayMonthKey()] ? getTodayMonthKey() : monthKeys[0];
+        const curData = store.months[curKey] || {};
+        const encoded = encodeStoreBase64Url(store);
+        const intentHref = buildApkImportHref(store);
+        const schemeHref = `balancemanager://import?data=${encoded}`;
+        el.exportBridgeContent.innerHTML = `
+          <div>
+            <h2>기존 웹 데이터를 앱으로 보내기</h2>
+            <p class="subtitle">저장된 ${monthKeys.length}개월 기록 (${formatMonthLabel(curKey)} 현재 잔액 ${formatWon(curData.current || 0)})을 찾았습니다.</p>
+          </div>
+          <a id="exportIntentLink" class="btn-block" href="${intentHref}">📲 앱으로 기존 데이터 바로 전송하기</a>
+          <a id="exportSchemeLink" class="btn-sync-outline" href="${schemeHref}">앱이 열리지 않으면 여기를 터치 (직접 열기)</a>
+          <button type="button" id="exportCopyCodeBtn" class="btn-sync-outline">📋 백업 코드 복사하기</button>
+          <p id="exportBridgeMsg" class="small-hint hidden"></p>
+        `;
+        const copyBtn = document.getElementById('exportCopyCodeBtn');
+        const msgEl = document.getElementById('exportBridgeMsg');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', async () => {
+            const ok = await copyText(encoded);
+            if (msgEl) {
+              msgEl.textContent = ok ? '백업 코드를 복사했습니다! 앱에서 "백업 코드 붙여넣기"에 붙여넣으세요.' : '복사에 실패했습니다. 아래 백업 코드 복사 버튼을 이용해주세요.';
+              msgEl.style.color = ok ? 'var(--success)' : 'var(--error)';
+              msgEl.classList.remove('hidden');
+            }
+          });
+        }
+      } else {
+        el.exportBridgeContent.innerHTML = `
+          <div>
+            <h2>이 브라우저에는 저장된 데이터가 없습니다</h2>
+            <p class="subtitle">기존에 입력하시던 브라우저(예: 카카오톡, 네이버 앱, 크롬, 사파리 등)에서 <strong>https://eisystem201.github.io/month-end-balance-manager/</strong> 를 열어 아래 <strong>"설치한 APK 앱으로 현재 데이터 보내기"</strong> 또는 <strong>"백업 코드 복사"</strong>를 눌러주세요.</p>
+          </div>
+        `;
+      }
+    }
+
+    el.nativeFetchWebBtn.addEventListener('click', openWebExportBridge);
+    el.nativeReimportWebBtn.addEventListener('click', openWebExportBridge);
+    el.nativePasteOpenBtn.addEventListener('click', () => {
+      el.restoreBox.classList.remove('hidden');
+      el.restoreCodeInput.focus();
+      el.restoreBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    el.nativeStartFreshBtn.addEventListener('click', () => {
+      importBannerDismissed = true;
+      saveStore();
+      renderSyncUI();
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    el.pwaInstallBtn.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          showSyncStatus('홈 화면에 앱 설치가 시작되었습니다. 기존 데이터는 그대로 유지됩니다.', false);
+          return;
+        }
+      }
+      el.pwaInstallGuide.classList.toggle('hidden');
+    });
+
+    el.copyBackupCodeBtn.addEventListener('click', async () => {
+      const code = encodeStoreBase64Url(store);
+      const ok = await copyText(code);
+      if (ok) {
+        showSyncStatus('백업 코드가 클립보드에 복사되었습니다. 새 앱의 "백업 코드 복원"에 붙여넣으세요.', false);
+      } else {
+        el.restoreBox.classList.remove('hidden');
+        el.restoreCodeInput.value = code;
+        el.restoreCodeInput.select();
+        showSyncStatus('복사 버튼을 지원하지 않는 환경입니다. 입력창의 코드를 직접 전체 선택해 복사해주세요.', true);
+      }
+    });
+
+    el.toggleRestoreBoxBtn.addEventListener('click', () => {
+      el.restoreBox.classList.toggle('hidden');
+      if (!el.restoreBox.classList.contains('hidden')) {
+        el.restoreCodeInput.focus();
+      }
+    });
+
+    el.applyRestoreCodeBtn.addEventListener('click', () => {
+      try {
+        const parsed = decodeStoreInput(el.restoreCodeInput.value);
+        applyImportedStore(parsed, '백업 코드에서 데이터를 불러왔습니다.');
+      } catch (err) {
+        showSyncStatus(err && err.message ? err.message : '올바른 백업 코드가 아닙니다.', true);
+      }
+    });
+
+    el.downloadJsonBtn.addEventListener('click', () => {
+      const json = JSON.stringify(store, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      a.href = url;
+      a.download = `말일잔액관리기_백업_${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showSyncStatus('백업 JSON 파일을 저장했습니다.', false);
+    });
+
+    el.uploadJsonInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = decodeStoreInput(String(reader.result || ''));
+          applyImportedStore(parsed, '파일에서 데이터를 복원했습니다.');
+        } catch (err) {
+          showSyncStatus(err && err.message ? err.message : '파일을 읽을 수 없습니다.', true);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      el.uploadJsonInput.value = '';
+    });
+
+    window.reloadFromNativeBridge = function() {
+      store = loadStore();
+      activeMonth = store.months[getTodayMonthKey()] ? getTodayMonthKey() : Object.keys(store.months).sort().reverse()[0];
+      applyAutoSalaryIfDue();
+      syncInputs();
+      renderItems();
+      renderSummary();
+      updateTabs();
+      renderSyncUI();
+      showSyncStatus('기존 데이터를 성공적으로 불러왔습니다.', false);
+    };
+
+    window.handleAppBackButton = function() {
+      if (editingAmountId || editingDayId) {
+        editingAmountId = null;
+        editingDayId = null;
+        renderItems();
+        return true;
+      }
+      if (el.restoreBox && !el.restoreBox.classList.contains('hidden')) {
+        el.restoreBox.classList.add('hidden');
+        return true;
+      }
+      if (activeTab === 'history') {
+        activeTab = 'manage';
+        updateTabs();
+        return true;
+      }
+      return false;
+    };
+
+    if (!isNativeApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
     el.historyCountBadge.textContent = Object.keys(store.months).length;
     applyAutoSalaryIfDue();
     syncInputs();
@@ -1169,6 +1606,8 @@
     renderItems();
     renderSummary();
     updateTabs();
+    renderSyncUI();
+    initExportBridge();
   </script>
 </body>
 </html>
