@@ -1,4 +1,4 @@
-const CACHE_NAME = 'balance-manager-v1';
+const CACHE_NAME = 'balance-manager-v2';
 const CORE_ASSETS = [
   './',
   './index.html',

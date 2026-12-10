@@ -317,6 +317,13 @@
             <div class="mini-label">총 지출</div>
             <div id="totalExpenseDisplay" class="mini-value tabular" style="color:var(--error);">0원</div>
           </div>
+          <div class="mini-box" style="grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span id="netProfitLabel" class="mini-label" style="font-weight:700;color:var(--fg);">그달 수익 (수입 - 지출)</span>
+              <span id="netProfitBadge" class="badge" style="font-size:11px;">수지균형</span>
+            </div>
+            <div id="netProfitDisplay" class="mini-value tabular" style="margin-top:0;font-size:16px;font-weight:800;">0원</div>
+          </div>
         </div>
 
         <div class="mini-box" style="border:1px solid var(--card-border);display:flex;flex-direction:column;gap:6px;">
@@ -734,11 +741,12 @@
       }, 0);
       const totalIncome = ((data.includeSalary || data.salaryApplied) ? (Number(data.salary) || 0) : 0) + items.reduce((acc, item) => (!item.enabled || item.type !== 'income') ? acc : acc + item.amount, 0);
       const totalExpense = items.reduce((acc, item) => (!item.enabled || item.type !== 'expense') ? acc : acc + item.amount, 0);
+      const netProfit = totalIncome - totalExpense;
       const projected = (Number(data.current) || 0) + salaryContribution + extraNet;
       const target = Number(data.target) || 0;
       const diff = projected - target;
       const pct = target <= 0 ? (projected >= 0 ? 100 : 0) : Math.max(0, Math.min(100, Math.round((projected / target) * 100)));
-      return { projected, target, diff, pct, extraNet, totalIncome, totalExpense };
+      return { projected, target, diff, pct, extraNet, totalIncome, totalExpense, netProfit };
     }
 
     const el = {
@@ -768,6 +776,9 @@
       targetDisplay: document.getElementById('targetDisplay'),
       totalIncomeDisplay: document.getElementById('totalIncomeDisplay'),
       totalExpenseDisplay: document.getElementById('totalExpenseDisplay'),
+      netProfitLabel: document.getElementById('netProfitLabel'),
+      netProfitBadge: document.getElementById('netProfitBadge'),
+      netProfitDisplay: document.getElementById('netProfitDisplay'),
       dailyHint: document.getElementById('dailyHint'),
       targetInput: document.getElementById('targetInput'),
       currentInput: document.getElementById('currentInput'),
@@ -916,12 +927,34 @@
     function renderSummary() {
       const state = getState();
       const { isCurrentMonth, daysLeft } = updateDateInfo();
-      const { projected, target, diff, pct, extraNet, totalIncome, totalExpense } = calcMonthMetrics(state);
+      const { projected, target, diff, pct, extraNet, totalIncome, totalExpense, netProfit } = calcMonthMetrics(state);
 
       el.projectedAmount.textContent = formatWon(projected);
       el.targetDisplay.textContent = formatWon(target);
       el.totalIncomeDisplay.textContent = (totalIncome > 0 ? '+' : '') + formatWon(totalIncome);
       el.totalExpenseDisplay.textContent = (totalExpense > 0 ? '-' : '') + formatWon(totalExpense);
+
+      const [, activeM] = activeMonth.split('-').map(Number);
+      el.netProfitLabel.textContent = `${activeM}월 수익 (수입 - 지출)`;
+      if (netProfit > 0) {
+        el.netProfitDisplay.textContent = '+' + formatWon(netProfit);
+        el.netProfitDisplay.style.color = 'var(--success)';
+        el.netProfitBadge.textContent = '흑자';
+        el.netProfitBadge.style.background = 'var(--success-bg)';
+        el.netProfitBadge.style.color = 'var(--success)';
+      } else if (netProfit < 0) {
+        el.netProfitDisplay.textContent = '-' + formatWon(Math.abs(netProfit));
+        el.netProfitDisplay.style.color = 'var(--error)';
+        el.netProfitBadge.textContent = '적자';
+        el.netProfitBadge.style.background = 'var(--error-bg)';
+        el.netProfitBadge.style.color = 'var(--error)';
+      } else {
+        el.netProfitDisplay.textContent = '0원';
+        el.netProfitDisplay.style.color = 'var(--muted)';
+        el.netProfitBadge.textContent = '수지균형';
+        el.netProfitBadge.style.background = 'var(--card)';
+        el.netProfitBadge.style.color = 'var(--muted)';
+      }
 
       const sDay = Number(state.salaryDay) || 10;
       const preCutoffDay = Math.max(1, sDay - 1);
@@ -1006,11 +1039,13 @@
       const todayKey = getTodayMonthKey();
       el.historyList.innerHTML = keys.map(key => {
         const data = store.months[key];
-        const { projected, target, diff, pct } = calcMonthMetrics(data);
+        const { projected, target, diff, pct, totalIncome, totalExpense, netProfit } = calcMonthMetrics(data);
         const isShort = diff < 0;
         const color = isShort ? 'var(--error)' : 'var(--success)';
         const bg = isShort ? 'var(--error-bg)' : 'var(--success-bg)';
         const diffText = isShort ? `-${formatWon(Math.abs(diff))}` : (diff === 0 ? '0원' : `+${formatWon(diff)}`);
+        const profitColor = netProfit < 0 ? 'var(--error)' : netProfit > 0 ? 'var(--success)' : 'var(--fg)';
+        const profitText = netProfit < 0 ? `-${formatWon(Math.abs(netProfit))}` : (netProfit > 0 ? `+${formatWon(netProfit)}` : '0원');
         const updatedText = data.updatedAt ? new Date(data.updatedAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' }) : '';
         return `
           <div class="history-card">
@@ -1029,6 +1064,11 @@
               <div><div style="color:var(--muted);">예상 잔액</div><strong class="tabular">${formatWon(projected)}</strong></div>
               <div><div style="color:var(--muted);">유지 목표</div><strong class="tabular">${formatWon(target)}</strong></div>
               <div><div style="color:var(--muted);">${isShort ? '부족 금액' : '여유 금액'}</div><strong class="tabular" style="color:${color};">${diffText}</strong></div>
+            </div>
+            <div class="history-grid" style="padding-top:8px;border-top:1px dashed var(--card-border);">
+              <div><div style="color:var(--muted);">총 수입</div><strong class="tabular" style="color:var(--success);">${totalIncome > 0 ? '+' : ''}${formatWon(totalIncome)}</strong></div>
+              <div><div style="color:var(--muted);">총 지출</div><strong class="tabular" style="color:var(--error);">${totalExpense > 0 ? '-' : ''}${formatWon(totalExpense)}</strong></div>
+              <div><div style="color:var(--muted);">그달 수익</div><strong class="tabular" style="color:${profitColor};">${profitText}</strong></div>
             </div>
             <div class="history-bar-row">
               <div class="history-bar-track"><div class="history-bar-fill" style="width:${pct}%;background:${color};"></div></div>
